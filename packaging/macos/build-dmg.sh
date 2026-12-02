@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build ConstructCraft.app around the release binary and pack it in a .dmg
+# Build My BIM.app around the release binary and pack it in a .dmg
 # (with a link to /Applications). macOS only: uses sips, iconutil, plutil,
 # codesign and hdiutil.
 #
@@ -15,25 +15,28 @@ out=$3
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="$work/dmg"
-app="$root/ConstructCraft.app"
+app="$root/My BIM.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary" "$app/Contents/MacOS/constructcraft"
-chmod 755 "$app/Contents/MacOS/constructcraft"
+cp "$binary" "$app/Contents/MacOS/mybim"
+chmod 755 "$app/Contents/MacOS/mybim"
+# The command line (and MCP server) beside the app, when it was built too.
+ccad="$(dirname "$binary")/ccad"
+if [ -x "$ccad" ]; then cp "$ccad" "$app/Contents/MacOS/ccad"; fi
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist.in > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# The icon, from the 512 px application icon.
-iconset="$work/ConstructCraft.iconset"
+# The icon, from the 1024 px application icon.
+iconset="$work/MyBIM.iconset"
 mkdir -p "$iconset"
 for size in 16 32 128 256 512; do
     sips -z "$size" "$size" assets/icons/app-icon.png --out "$iconset/icon_${size}x${size}.png" > /dev/null
     double=$((size * 2))
-    if [ "$double" -le 512 ]; then
+    if [ "$double" -le 1024 ]; then
         sips -z "$double" "$double" assets/icons/app-icon.png --out "$iconset/icon_${size}x${size}@2x.png" > /dev/null
     fi
 done
-iconutil -c icns "$iconset" -o "$app/Contents/Resources/ConstructCraft.icns"
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/MyBIM.icns"
 
 # Not notarized: an ad-hoc signature seals the bundle, so Apple silicon Macs
 # run it and Gatekeeper asks once instead of calling it damaged.
@@ -46,7 +49,7 @@ mkdir -p "$(dirname "$out")"
 # size with room to spare, and try again a few times.
 size_mb=$(( $(du -sm "$root" | cut -f1) + 64 ))
 for attempt in 1 2 3; do
-    if hdiutil create -volname ConstructCraft -srcfolder "$root" -size "${size_mb}m" -ov -format UDZO "$out"; then
+    if hdiutil create -volname "My BIM" -srcfolder "$root" -size "${size_mb}m" -ov -format UDZO "$out"; then
         exit 0
     fi
     echo "hdiutil create failed (attempt $attempt), retrying" >&2

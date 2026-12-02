@@ -1,4 +1,4 @@
-//! ConstructCraft — open source BIM authoring.
+//! My BIM — open source BIM authoring, based on ConstructCraft.
 
 // Release builds on Windows open no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -82,6 +82,7 @@ mod site_ui;
 mod sketch_mode;
 mod snap_geom;
 mod snaps;
+mod splash;
 mod stair_ui;
 mod state;
 mod steel_building_ui;
@@ -127,13 +128,13 @@ fn main() -> eframe::Result<()> {
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 600.0])
-        .with_title("ConstructCraft")
+        .with_title("My BIM")
         .with_icon(app_icon());
     // The Wayland app id / X11 class names the desktop file (packaging/linux),
     // so desktops show its icon. eframe keeps its settings under the same
     // (lowercased) folder name on Linux, so nothing moves.
     #[cfg(target_os = "linux")]
-    let viewport = viewport.with_app_id("constructcraft");
+    let viewport = viewport.with_app_id("mybim");
     // The language of a start-up error message (the app then applies the saved preference).
     i18n::set_language(args.language.unwrap_or_else(i18n::Language::from_system));
     // Try the graphics APIs in turn until one shows the window (issue #74).
@@ -148,7 +149,11 @@ fn main() -> eframe::Result<()> {
         };
         let args = args.clone();
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            eframe::run_native("ConstructCAD", options, Box::new(|cc| Ok(Box::new(app::ConstructApp::new(cc, args)))))
+            eframe::run_native(
+                "My BIM",
+                options,
+                Box::new(|cc| Ok(Box::new(app::ConstructApp::new(cc, args).with_splash()))),
+            )
         }));
         match run {
             Ok(Ok(())) => return Ok(()),

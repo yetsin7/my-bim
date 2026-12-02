@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// Packages and the checksum list must come from this repository's releases.
-pub const DOWNLOAD_PREFIX: &str = "https://github.com/francisreboucas/constructcraft/releases/download/";
+pub const DOWNLOAD_PREFIX: &str = "https://github.com/yetsin7/my-bim/releases/download/";
 /// The same repository under its former name: GitHub answers with links under
 /// it until the repository is renamed, so both are accepted.
 const FORMER_DOWNLOAD_PREFIX: &str = "https://github.com/francisreboucas/constructcad/releases/download/";

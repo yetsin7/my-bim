@@ -7796,3 +7796,84 @@ fn level_heads_are_dragged_and_hidden_in_elevations() {
     assert!(setting(&harness).hidden);
     assert!(harness.state_mut().drawing(view).unwrap().levels.iter().all(|l| l.level != level));
 }
+
+/// A harness showing only the splash, once the theme's fonts are in place;
+/// the flag tells whether it is still showing.
+fn splash_harness(step: f32) -> (Harness<'static>, std::rc::Rc<std::cell::Cell<bool>>) {
+    let shown = std::rc::Rc::new(std::cell::Cell::new(true));
+    let flag = shown.clone();
+    let mut splash = crate::splash::Splash::default();
+    let mut themed = false;
+    let harness = Harness::builder().with_step_dt(step).build_ui(move |ui| {
+        if !themed {
+            crate::theme::apply(ui.ctx());
+            themed = true;
+        } else if flag.get() {
+            flag.set(splash.show(ui.ctx()));
+        }
+    });
+    (harness, shown)
+}
+
+/// The splash holds for a moment, fades and is gone.
+#[test]
+fn the_splash_ends_by_itself() {
+    let (mut harness, shown) = splash_harness(0.25);
+    harness.run_steps(3);
+    assert!(shown.get(), "still showing after less than a second");
+    harness.run_steps(14);
+    assert!(!shown.get(), "gone after its hold and fade");
+}
+
+/// A key press skips the splash.
+#[test]
+fn a_key_skips_the_splash() {
+    let (mut harness, shown) = splash_harness(0.1);
+    harness.run_steps(3);
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(8);
+    assert!(!shown.get(), "only the fade is left after a key");
+}
+
+/// The home screen and the About window carry the application's name, and
+/// About keeps the credit to the project it is based on.
+#[test]
+fn home_and_about_show_my_bim() {
+    let home = themed_harness(sample_state(), egui::vec2(1200.0, 760.0), egui::Theme::Light, |ui, state| {
+        crate::home::show(ui, state)
+    });
+    assert!(home.query_by_label("My BIM").is_some());
+    let mut state = sample_state();
+    state.dialogs.about = true;
+    let about = themed_harness(state, egui::vec2(1200.0, 760.0), egui::Theme::Light, |ui, state| {
+        crate::dialogs::show(ui.ctx(), state)
+    });
+    assert!(about.query_by_label("My BIM").is_some());
+    assert!(about.query_by_label(&t!("about-icon-credit")).is_some());
+    assert!(t!("about-icon-credit").contains("ConstructCraft"));
+}
+
+/// Updates must never offer the original project's releases, which would
+/// replace this application.
+#[test]
+fn updates_come_from_this_repository() {
+    assert!(crate::update::RELEASES_API.contains("/yetsin7/my-bim/"));
+    assert!(crate::update_install::DOWNLOAD_PREFIX.contains("/yetsin7/my-bim/"));
+}
+
+/// The whole application, as started: splash, then the home screen, from
+/// which a sample project opens with its ribbon.
+#[test]
+fn the_application_starts_and_opens_a_sample() {
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1440.0, 900.0))
+        .with_step_dt(0.25)
+        .wgpu()
+        .build_eframe(|cc| crate::app::ConstructApp::new(cc, crate::app::Args::default()).with_splash());
+    harness.run_steps(16);
+    assert!(harness.query_by_label("My BIM").is_some(), "the home screen follows the splash");
+    let sample = crate::home::sample_project("casa_simples").unwrap().info.name;
+    harness.get_by_label(&sample).click();
+    harness.run_steps(8);
+    assert!(harness.query_by_label(&t!("home-recent")).is_none(), "the project replaced the home screen");
+}

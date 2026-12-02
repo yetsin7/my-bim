@@ -40,7 +40,20 @@ pub fn show(ui: &mut Ui, state: &mut AppState) {
         .show(ui, |ui| content(ui, state));
 }
 
+fn brand(ui: &mut Ui) {
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(vec2(44.0, 44.0), Sense::hover());
+        if let Some(logo) = theme::logo(ui.ctx()) {
+            let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+            ui.painter().image(logo.id(), rect, uv, Color32::WHITE);
+        }
+        ui.label(RichText::new("My BIM").family(theme::semibold()).size(20.0).color(PALETTE.text));
+    });
+    ui.add_space(20.0);
+}
+
 fn sidebar(ui: &mut Ui, state: &mut AppState) {
+    brand(ui);
     // Back to the open project; without one there is nothing to return to.
     if state.project_open {
         let back = round_button(ui, Icon::ArrowLeft, &t!("home-back")).on_hover_text(t!("home-back"));

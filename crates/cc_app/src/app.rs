@@ -22,6 +22,8 @@ pub struct Args {
 }
 
 pub struct ConstructApp {
+    /// The start-up splash, until it has faded out.
+    splash: Option<crate::splash::Splash>,
     state: AppState,
     dock: DockState<ViewId>,
     /// Document generation the dock layout belongs to.
@@ -111,7 +113,13 @@ impl ConstructApp {
         let dock = if named.is_empty() { initial_dock(state.project()) } else { named_dock(&named) };
         let dock_generation = state.generation;
         let recovery = crate::recovery::Recovery::new(crate::recovery::folder());
-        Self { state, dock, dock_generation, recovery, look, title: String::new() }
+        Self { state, dock, dock_generation, recovery, look, title: String::new(), splash: None }
+    }
+
+    /// Show the start-up splash screen over the first moments of the app.
+    pub fn with_splash(mut self) -> Self {
+        self.splash = Some(crate::splash::Splash::default());
+        self
     }
 }
 
@@ -467,6 +475,9 @@ impl eframe::App for ConstructApp {
         // recovery copy of the open project first (the panic hook has
         // logged it to the crash log).
         let shown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.frame(ui, frame)));
+        if self.splash.as_mut().is_some_and(|splash| !splash.show(ui.ctx())) {
+            self.splash = None;
+        }
         if let Err(payload) = shown {
             self.recovery.write_now(&self.state);
             std::panic::resume_unwind(payload);
@@ -519,9 +530,9 @@ impl ConstructApp {
 
         let title = if self.state.project_open {
             let dirty = if self.state.session.doc.is_dirty() { " *" } else { "" };
-            format!("ConstructCraft — {}{dirty}", self.state.project().info.name)
+            format!("My BIM — {}{dirty}", self.state.project().info.name)
         } else {
-            "ConstructCraft".to_string()
+            "My BIM".to_string()
         };
         set_title(&ctx, &mut self.title, title);
 
@@ -738,9 +749,8 @@ mod tests {
             })
         };
         let mut last = String::new();
-        assert!(settle(&mut |ctx| set_title(ctx, &mut last, "ConstructCraft".into())).is_some_and(|n| n <= 3));
-        let every_frame =
-            |ctx: &egui::Context| ctx.send_viewport_cmd(egui::ViewportCommand::Title("ConstructCraft".into()));
+        assert!(settle(&mut |ctx| set_title(ctx, &mut last, "My BIM".into())).is_some_and(|n| n <= 3));
+        let every_frame = |ctx: &egui::Context| ctx.send_viewport_cmd(egui::ViewportCommand::Title("My BIM".into()));
         assert_eq!(settle(&mut { every_frame }), None, "sending it every frame never settles");
     }
 

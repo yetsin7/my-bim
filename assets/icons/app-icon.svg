@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1F7AE0"/>
+      <stop offset="0.55" stop-color="#0E4A9E"/>
+      <stop offset="1" stop-color="#071F47"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <!-- Isometric drafting grid -->
+  <g clip-path="url(#tile)" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="3" fill="none">
+    <path d="M100 160L924 636M100 304L924 780M100 448L924 924M100 592L676 924M100 736L426 924M244 100L924 492M494 100L924 348M744 100L924 204"/>
+    <path d="M924 160L100 636M924 304L100 780M924 448L100 924M924 592L348 924M924 736L598 924M780 100L100 492M530 100L100 348M280 100L100 204"/>
+  </g>
+  <g transform="translate(16 -50)">
+  <!-- Building: a tall volume and a lower wing, isometric -->
+  <g stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round">
+    <!-- tower -->
+    <path d="M300 366L456 456V776L300 686Z" fill="#DCEBFF"/>
+    <path d="M456 456L612 366V686L456 776Z" fill="#6FA8F0"/>
+    <path d="M456 276L612 366L456 456L300 366Z" fill="#FFFFFF"/>
+    <!-- wing -->
+    <path d="M612 576L768 666L612 756L456 666Z" fill="#FFC247"/>
+    <path d="M456 666L612 756V866L456 776Z" fill="#FFAE2B"/>
+    <path d="M612 756L768 666V776L612 866Z" fill="#E8871E"/>
+  </g>
+  <!-- Floor lines -->
+  <g stroke="#0E4A9E" stroke-width="9" fill="none" stroke-linecap="round">
+    <path d="M324 460L432 522M324 540L432 602M324 620L432 682"/>
+  </g>
+  <g stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="9" fill="none" stroke-linecap="round">
+    <path d="M480 522L588 460"/>
+  </g>
+  <!-- Dimension line with ticks -->
+  <g stroke="#FFC247" stroke-width="11" fill="none" stroke-linecap="round">
+    <path d="M232 408V718L430 832"/>
+    <path d="M210 430L254 386M210 740L254 696M408 854L452 810"/>
+  </g>
+  </g>
+</svg>

@@ -1,3 +1,7 @@
+# My BIM
+
+My BIM is a modified version of [ConstructCraft](https://github.com/francisreboucas/constructcraft) by Francis Rebouças, under the same GPL-3.0-or-later license. Changes since December 2026: new name, logo, splash screen, macOS bundle and update address. The rest of this document is the original project's.
+
 # ConstructCraft
 
 [![CI](https://github.com/francisreboucas/constructcraft/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/francisreboucas/constructcraft/actions/workflows/ci.yml)
@@ -261,4 +265,4 @@ Copyright © Francis Rebouças <francisreboucas@gmail.com>.
 
 ConstructCraft is licensed under the [GNU General Public License v3.0 or later](LICENSE) (GPL-3.0-or-later).
 
-The application icon is by [Magnific – Flaticon](https://www.flaticon.com/) (see `assets/icons/FLATICON.txt`). The bundled [Inter](https://rsms.me/inter/) typeface is © The Inter Project Authors and licensed under the [SIL Open Font License 1.1](assets/fonts/OFL-Inter.txt). The `cc_skp` crate is derived from OpenSKP, © 2024-2026 Ahsan Mehmood, and keeps its [MIT License](crates/cc_skp/LICENSE). Rendering uses the [sort-raytracing](https://crates.io/crates/sort-raytracing) crate, licensed under GPL-3.0-only.
+The application icon is My BIM's own (`assets/icons/app-icon.svg`). The bundled [Inter](https://rsms.me/inter/) typeface is © The Inter Project Authors and licensed under the [SIL Open Font License 1.1](assets/fonts/OFL-Inter.txt). The `cc_skp` crate is derived from OpenSKP, © 2024-2026 Ahsan Mehmood, and keeps its [MIT License](crates/cc_skp/LICENSE). Rendering uses the [sort-raytracing](https://crates.io/crates/sort-raytracing) crate, licensed under GPL-3.0-only.

@@ -1,6 +1,6 @@
 [package]
 name = "cc_app"
-description = "ConstructCraft desktop application"
+description = "My BIM desktop application"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -46,4 +46,4 @@ sha2.workspace = true
 workspace = true
 
 [dev-dependencies]
-egui_kittest.workspace = true
+egui_kittest = { workspace = true, features = ["eframe"] }

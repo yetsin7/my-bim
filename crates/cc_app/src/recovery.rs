@@ -20,7 +20,7 @@ const CRASH_LOG_LIMIT: u64 = 1 << 20;
 
 /// The app's data folder (where eframe keeps its preferences).
 pub fn data_dir() -> Option<PathBuf> {
-    eframe::storage_dir("ConstructCAD")
+    eframe::storage_dir("My BIM")
 }
 
 /// The folder of the recovery copies.
@@ -279,7 +279,7 @@ fn write_crash_entry(path: &Path, what: &str, with_backtrace: bool) {
     let backtrace = if with_backtrace { std::backtrace::Backtrace::force_capture().to_string() } else { String::new() };
     let _ = writeln!(
         file,
-        "--- ConstructCraft {} ({} {}), {} s after the Unix epoch\n{what}\n{backtrace}\n",
+        "--- My BIM {} ({} {}), {} s after the Unix epoch\n{what}\n{backtrace}\n",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,

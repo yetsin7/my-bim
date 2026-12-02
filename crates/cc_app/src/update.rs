@@ -17,9 +17,9 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 /// The GitHub API endpoint of the latest (non-draft, non-prerelease) release.
-pub const RELEASES_API: &str = "https://api.github.com/repos/francisreboucas/constructcraft/releases/latest";
+pub const RELEASES_API: &str = "https://api.github.com/repos/yetsin7/my-bim/releases/latest";
 /// Release pages; the tag is appended.
-const RELEASE_PAGE: &str = "https://github.com/francisreboucas/constructcraft/releases/tag/";
+const RELEASE_PAGE: &str = "https://github.com/yetsin7/my-bim/releases/tag/";
 /// Set (to anything but `0` or nothing) to turn every update check off.
 pub const NO_CHECK_ENV: &str = "CONSTRUCTCAD_NO_UPDATE_CHECK";
 /// Time between automatic checks.
@@ -421,7 +421,7 @@ mod tests {
             evaluate(now, &json("v0.4.0")),
             Outcome::Available(Release {
                 version: v(0, 4, 0),
-                url: "https://github.com/francisreboucas/constructcraft/releases/tag/v0.4.0".into(),
+                url: "https://github.com/yetsin7/my-bim/releases/tag/v0.4.0".into(),
                 assets: Vec::new(),
             })
         );
