@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Material takeoff (*Manage → Check*, `material_takeoff`): the volume of each material, layered walls layer by layer, copied as a table for a spreadsheet.
+- The application is now called *Mi Plano* (window title, macOS bundle, interface texts and splash screen). The bundle identifier, the executable and the data folder keep their names.
+- Interference check (*Manage → Check*, `interference_check`): lists the pairs of elements whose bodies occupy the same space, filtered by category if wanted, and selects a pair from the list. Bodies that only touch do not count.
 - My BIM: the application has its own name, logo, start-up splash screen and macOS bundle, keeps its settings in its own folder and looks for updates in its own repository. It is a modified version of ConstructCraft by Francis Rebouças (GPL-3.0-or-later). UI tests cover the splash, the home and About screens and a start of the whole application.
 - Plugin API 2 (#455). Plugins written for API 1 load as before; a manifest with `api = 2` can use everything below, and the community index offers such plugins only to builds that provide it. `ccad.api` is 2.
 - A Plugins ribbon tab with the plugins' own buttons. A plugin declares `[[buttons]]` in `plugin.toml`: the command, a label, an SVG icon drawn in the app's icon style and tinted with the theme, a panel and a size. A `when` condition (`selection`, `selection:one`, `selection:<category>`, `view:<kind>`) turns a button off, with the reason in its tooltip. The tab shows only while some plugin has buttons. Icons are read with no external images or fonts.

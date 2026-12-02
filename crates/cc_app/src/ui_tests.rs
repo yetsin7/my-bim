@@ -4484,6 +4484,8 @@ fn every_dialog_keeps_its_body_inside() {
         ("systems".into(), Box::new(|s| s.dialogs.systems = true)),
         ("sizing".into(), Box::new(|s| s.dialogs.sizing = true)),
         ("lightning check".into(), Box::new(|s| s.dialogs.lps_check = true)),
+        ("interference check".into(), Box::new(|s| s.dialogs.interference = true)),
+        ("material takeoff".into(), Box::new(|s| s.dialogs.takeoff = true)),
         ("cabling".into(), Box::new(|s| s.dialogs.cabling = true)),
         ("error".into(), Box::new(|s| s.dialogs.error = Some("The file could not be read. ".repeat(12)))),
         ("design options".into(), Box::new(crate::design_options_ui::open)),
@@ -7842,13 +7844,13 @@ fn home_and_about_show_my_bim() {
     let home = themed_harness(sample_state(), egui::vec2(1200.0, 760.0), egui::Theme::Light, |ui, state| {
         crate::home::show(ui, state)
     });
-    assert!(home.query_by_label("My BIM").is_some());
+    assert!(home.query_by_label("Mi Plano").is_some());
     let mut state = sample_state();
     state.dialogs.about = true;
     let about = themed_harness(state, egui::vec2(1200.0, 760.0), egui::Theme::Light, |ui, state| {
         crate::dialogs::show(ui.ctx(), state)
     });
-    assert!(about.query_by_label("My BIM").is_some());
+    assert!(about.query_by_label("Mi Plano").is_some());
     assert!(about.query_by_label(&t!("about-icon-credit")).is_some());
     assert!(t!("about-icon-credit").contains("ConstructCraft"));
 }
@@ -7871,9 +7873,52 @@ fn the_application_starts_and_opens_a_sample() {
         .wgpu()
         .build_eframe(|cc| crate::app::ConstructApp::new(cc, crate::app::Args::default()).with_splash());
     harness.run_steps(16);
-    assert!(harness.query_by_label("My BIM").is_some(), "the home screen follows the splash");
+    assert!(harness.query_by_label("Mi Plano").is_some(), "the home screen follows the splash");
     let sample = crate::home::sample_project("casa_simples").unwrap().info.name;
     harness.get_by_label(&sample).click();
     harness.run_steps(8);
     assert!(harness.query_by_label(&t!("home-recent")).is_none(), "the project replaced the home screen");
+}
+
+/// *Manage → Interference Check* lists an overlapping pair of walls, and its
+/// button selects both and closes the window.
+#[test]
+fn the_interference_check_selects_a_clashing_pair() {
+    let mut state = sample_state();
+    for y in [20.0, 20.05] {
+        let wall = serde_json::json!({"start": [0.0, y], "end": [4.0, y]});
+        state.session.execute("wall_create", wall).unwrap();
+    }
+    state.ribbon_tab = RibbonTab::Manage;
+    let mut harness = themed_harness(state, egui::vec2(2400.0, 760.0), egui::Theme::Light, |ui, state| {
+        crate::ribbon::ribbon(ui, state);
+        crate::dialogs::show(ui.ctx(), state);
+    });
+    harness.get_by_role_and_label(Role::Button, &t!("dlg-interference")).click();
+    harness.run();
+    assert!(harness.state().dialogs.interference);
+    harness.get_by_label(&t!("interference-select", "number" => 1)).click();
+    harness.run();
+    assert!(!harness.state().dialogs.interference, "the window closes");
+    assert_eq!(harness.state().selection.len(), 2, "both walls are selected");
+}
+
+/// *Manage → Material Takeoff* lists the materials and copies them as a table.
+#[test]
+fn the_material_takeoff_lists_and_copies_the_materials() {
+    let mut state = sample_state();
+    state.ribbon_tab = RibbonTab::Manage;
+    let mut harness = themed_harness(state, egui::vec2(2400.0, 760.0), egui::Theme::Light, |ui, state| {
+        crate::ribbon::ribbon(ui, state);
+        crate::dialogs::show(ui.ctx(), state);
+    });
+    harness.get_by_role_and_label(Role::Button, &t!("dlg-takeoff")).click();
+    harness.run();
+    assert!(harness.query_by_label(&t!("takeoff-material")).is_some());
+    harness.get_by_label(&t!("takeoff-copy")).click();
+    harness.run();
+    assert!(harness.state().dialogs.takeoff, "copying keeps the window open");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(!harness.state().dialogs.takeoff);
 }

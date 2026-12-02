@@ -1,6 +1,6 @@
 [package]
 name = "cc_app"
-description = "My BIM desktop application"
+description = "Mi Plano desktop application"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

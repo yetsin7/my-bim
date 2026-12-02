@@ -79,6 +79,12 @@ pub struct Dialogs {
     /// The lightning protection coverage check, with the class it checks
     /// and its last result (class, document revision, `lps_check` output).
     pub lps_check: bool,
+    /// The interference check, with its last result (document revision, `interference_check` output).
+    pub interference: bool,
+    pub interference_result: Option<(u64, serde_json::Value)>,
+    /// The material takeoff, with its last result (document revision, `material_takeoff` output).
+    pub takeoff: bool,
+    pub takeoff_result: Option<(u64, serde_json::Value)>,
     pub lps_class: cc_core::LpsClass,
     pub lps_result: Option<(cc_core::LpsClass, u64, serde_json::Value)>,
     /// The structured cabling per rack, with its last result (document revision, `cabling_list` output).

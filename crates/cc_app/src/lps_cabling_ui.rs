@@ -53,6 +53,8 @@ pub fn earth_ring(state: &mut AppState) {
 
 pub fn show(ctx: &Context, state: &mut AppState) {
     lps_check(ctx, state);
+    crate::interference_ui::show(ctx, state);
+    crate::takeoff_ui::show(ctx, state);
     cabling_dialog(ctx, state);
 }
 

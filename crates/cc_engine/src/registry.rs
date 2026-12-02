@@ -218,6 +218,8 @@ registry![
         query::MaterialsList,
         query::MaterialGet,
         query::ScheduleTable,
+        interference::InterferenceCheck,
+        takeoff::MaterialTakeoff,
     ],
     "Creating elements" => [
         architectural_types::WallTypeCreate,

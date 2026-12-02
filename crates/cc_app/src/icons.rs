@@ -175,6 +175,8 @@ pub enum Icon {
     EarthElectrode,
     EarthRing,
     LpsCheck,
+    Interference,
+    Takeoff,
     DataOutlet,
     Rack,
     Cabling,
@@ -218,7 +220,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 201] = [
+    pub const ALL: [Icon; 203] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -381,6 +383,8 @@ impl Icon {
         Icon::EarthElectrode,
         Icon::EarthRing,
         Icon::LpsCheck,
+        Icon::Interference,
+        Icon::Takeoff,
         Icon::DataOutlet,
         Icon::Rack,
         Icon::Cabling,
@@ -587,6 +591,8 @@ impl Icon {
             Icon::EarthElectrode => include_str!("../../../assets/icons/ui/earth-electrode.svg"),
             Icon::EarthRing => include_str!("../../../assets/icons/ui/earth-ring.svg"),
             Icon::LpsCheck => include_str!("../../../assets/icons/ui/lps-check.svg"),
+            Icon::Interference => include_str!("../../../assets/icons/ui/interference.svg"),
+            Icon::Takeoff => include_str!("../../../assets/icons/ui/takeoff.svg"),
             Icon::DataOutlet => include_str!("../../../assets/icons/ui/data-outlet.svg"),
             Icon::Rack => include_str!("../../../assets/icons/ui/rack.svg"),
             Icon::Cabling => include_str!("../../../assets/icons/ui/cabling.svg"),

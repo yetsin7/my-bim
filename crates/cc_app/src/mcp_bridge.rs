@@ -26,7 +26,7 @@ fn ccad_beside(exe: &Path) -> Option<PathBuf> {
 pub fn run(args: Vec<String>) -> i32 {
     let Some(ccad) = std::env::current_exe().ok().as_deref().and_then(ccad_beside) else {
         eprintln!(
-            "My BIM: the MCP server is the `ccad` command line, which was not found next to this \
+            "Mi Plano: the MCP server is the `ccad` command line, which was not found next to this \
              program. Point the MCP client at ccad (ccad.exe on Windows) with the argument `mcp`."
         );
         return 2;
@@ -44,7 +44,7 @@ pub fn run(args: Vec<String>) -> i32 {
     match command.status() {
         Ok(status) => status.code().unwrap_or(1),
         Err(e) => {
-            eprintln!("My BIM: could not start {}: {e}", ccad.display());
+            eprintln!("Mi Plano: could not start {}: {e}", ccad.display());
             2
         }
     }

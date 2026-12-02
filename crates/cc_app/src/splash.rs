@@ -57,7 +57,7 @@ impl Splash {
         let text = |y: f32, text: String, font: FontId, color: Color32| {
             painter.text(center + vec2(0.0, y), Align2::CENTER_CENTER, text, font, color);
         };
-        text(30.0, "My BIM".to_string(), FontId::new(46.0, theme::semibold()), Color32::WHITE);
+        text(30.0, "Mi Plano".to_string(), FontId::new(46.0, theme::semibold()), Color32::WHITE);
         let soft = Color32::from_rgb(0xB9, 0xD4, 0xF8);
         text(72.0, t!("splash-tagline"), FontId::proportional(16.0), soft);
         let progress = (elapsed / HOLD).clamp(0.0, 1.0) as f32;

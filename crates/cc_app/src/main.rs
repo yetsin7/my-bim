@@ -1,4 +1,4 @@
-//! My BIM — open source BIM authoring, based on ConstructCraft.
+//! Mi Plano — open source BIM authoring, based on ConstructCraft.
 
 // Release builds on Windows open no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -38,6 +38,7 @@ mod grid_frame_ui;
 mod home;
 mod i18n;
 mod icons;
+mod interference_ui;
 mod jobs;
 mod level_head_ui;
 mod level_mark_ui;
@@ -92,6 +93,7 @@ mod systems_dialog;
 mod tab_list;
 mod table;
 mod tag_type_ui;
+mod takeoff_ui;
 mod text_tool;
 mod theme;
 mod thumbnails;
@@ -128,7 +130,7 @@ fn main() -> eframe::Result<()> {
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 600.0])
-        .with_title("My BIM")
+        .with_title("Mi Plano")
         .with_icon(app_icon());
     // The Wayland app id / X11 class names the desktop file (packaging/linux),
     // so desktops show its icon. eframe keeps its settings under the same
@@ -150,7 +152,7 @@ fn main() -> eframe::Result<()> {
         let args = args.clone();
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             eframe::run_native(
-                "My BIM",
+                recovery::STORAGE_NAME,
                 options,
                 Box::new(|cc| Ok(Box::new(app::ConstructApp::new(cc, args).with_splash()))),
             )

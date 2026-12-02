@@ -18,9 +18,13 @@ const INTERVAL: Duration = Duration::from_secs(60);
 /// The crash log is started over once it grows past this many bytes.
 const CRASH_LOG_LIMIT: u64 = 1 << 20;
 
+/// Name of the data folder. It predates the name shown to users and stays, so
+/// preferences and recovery copies survive the rename.
+pub const STORAGE_NAME: &str = "My BIM";
+
 /// The app's data folder (where eframe keeps its preferences).
 pub fn data_dir() -> Option<PathBuf> {
-    eframe::storage_dir("My BIM")
+    eframe::storage_dir(STORAGE_NAME)
 }
 
 /// The folder of the recovery copies.
@@ -279,7 +283,7 @@ fn write_crash_entry(path: &Path, what: &str, with_backtrace: bool) {
     let backtrace = if with_backtrace { std::backtrace::Backtrace::force_capture().to_string() } else { String::new() };
     let _ = writeln!(
         file,
-        "--- My BIM {} ({} {}), {} s after the Unix epoch\n{what}\n{backtrace}\n",
+        "--- Mi Plano {} ({} {}), {} s after the Unix epoch\n{what}\n{backtrace}\n",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,

@@ -1033,6 +1033,7 @@ fn manage_tab(ui: &mut Ui, state: &mut AppState) {
         command_button(ui, state, PluginConsole);
         command_button(ui, state, AiAssistant);
     });
+    group(ui, t!("group-check"), |ui| command_buttons(ui, state, &[InterferenceCheck, MaterialTakeoff]));
 }
 
 /// Plugin Commands: a menu of the loaded plugins' commands, by plugin;

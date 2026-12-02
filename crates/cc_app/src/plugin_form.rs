@@ -588,7 +588,7 @@ pub fn parse_category(name: &str) -> Option<Category> {
 }
 
 /// A category as the interface names it (an unknown one as written).
-fn category_label(name: &str) -> String {
+pub fn category_label(name: &str) -> String {
     parse_category(name).map(crate::actions::t_category).unwrap_or_else(|| name.to_string())
 }
 

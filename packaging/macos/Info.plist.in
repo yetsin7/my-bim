@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- My BIM.app; build-dmg.sh replaces @VERSION@. -->
+<!-- Mi Plano.app; build-dmg.sh replaces @VERSION@. -->
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleName</key>
-  <string>My BIM</string>
+  <string>Mi Plano</string>
   <key>CFBundleDisplayName</key>
-  <string>My BIM</string>
+  <string>Mi Plano</string>
   <key>CFBundleIdentifier</key>
   <string>io.github.yetsin7.mybim</string>
   <key>CFBundleExecutable</key>
@@ -35,7 +35,7 @@
   <array>
     <dict>
       <key>CFBundleTypeName</key>
-      <string>My BIM Project</string>
+      <string>Mi Plano Project</string>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>
@@ -54,7 +54,7 @@
       <key>UTTypeIdentifier</key>
       <string>io.github.yetsin7.mybim.project</string>
       <key>UTTypeDescription</key>
-      <string>My BIM Project</string>
+      <string>Mi Plano Project</string>
       <key>UTTypeIconFile</key>
       <string>MyBIM</string>
       <key>UTTypeConformsTo</key>
