@@ -58,7 +58,7 @@ Com o ribbon recolhido, um clique numa aba mostra o painel dela por cima das vis
 
 O **ribbon compacto** mostra uma fileira baixa de botões com ícones. Passe o ponteiro sobre um ícone para ver seu nome e atalho. Alterne entre a versão compacta e a versão com legendas na barra de acesso rápido ou em *Preferências → Interface*.
 
-Ative o **Foco no desenho** com o botão na barra de acesso rápido ou com **Ctrl+Shift+F1** (**⌘+Shift+F1** no macOS). O navegador de projeto, as propriedades e os editores auxiliares dão lugar ao desenho. As opções da ferramenta ativa e as ações de edição de esboços e famílias continuam disponíveis. Saia do modo de foco para recuperar os painéis nas suas posições anteriores.
+Ative o **Foco no desenho** com o botão na barra de acesso rápido ou com **Ctrl+Shift+F1** (**⌘+Shift+F1** no macOS). O navegador de projeto, as propriedades e os editores auxiliares dão lugar ao desenho. Use a barra reduzida para salvar, desfazer, enquadrar a vista ou renderizar. As opções da ferramenta ativa e as ações de edição de esboços e famílias continuam disponíveis. Saia do modo de foco para recuperar os painéis nas suas posições anteriores.
 
 ## Janelas estreitas
 
@@ -492,7 +492,9 @@ Em **Gerenciar**, abra **Orçamento por tipo**. O relatório multiplica a quanti
 
 ## Custos de materiais por volume
 
-Em **Materiais → Identidade → Informações do produto**, ative **Com preço** ao lado de **Preço por m³** e informe o valor na moeda do projeto. Em **Gerenciar → Quantitativo de materiais**, marque **Custos por volume** para ver o volume medido, o preço e o valor estimado dos materiais. O subtotal soma o valor de cada material arredondado a duas casas decimais. O relatório indica o volume e quantas linhas ainda estão sem preço. Nessa opção, o volume aparece em metros cúbicos para corresponder ao preço. **Copiar tabela** inclui os custos e os quantitativos dos filtros ativos.
+Em **Materiais → Identidade → Informações do produto**, ative **Com preço** ao lado de **Preço por m³** e informe o valor na moeda do projeto. Em **Gerenciar → Quantitativo de materiais**, selecione **Custos por volume** para ver o volume medido, o preço e o valor estimado dos materiais. O subtotal soma o valor de cada material arredondado a duas casas decimais. O relatório indica o volume e quantas linhas ainda estão sem preço. Nessa opção, o volume aparece em metros cúbicos para corresponder ao preço. **Copiar tabela** inclui os custos e os quantitativos dos filtros ativos.
+
+Na mesma janela, selecione **Acabamentos pintados** para medir superfícies com materiais aplicados pela ferramenta **Pintar**. As áreas seguem as faces atuais do modelo, incluindo aberturas e repinturas. Preencha **Preço por m²** na identidade do material para estimar o custo do acabamento. A tabela indica a área, o preço e o valor de cada acabamento e soma a área ainda sem preço. Os filtros de categoria, nível e vista ativa se aplicam aos dois relatórios.
 
 ## Fases de construção
 

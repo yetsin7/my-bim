@@ -183,6 +183,8 @@ pub struct MaterialIdentity {
     pub cost: Option<f64>,
     /// Price per cubic meter in the project currency, for material estimates.
     pub cost_per_cubic_meter: Option<f64>,
+    /// Price per square meter in the project currency, for painted finishes.
+    pub cost_per_square_meter: Option<f64>,
     pub url: String,
     pub keynote: String,
     pub mark: String,
@@ -430,9 +432,11 @@ impl Material {
             self.identity.cost = None;
             fixes += 1;
         }
-        if self.identity.cost_per_cubic_meter.is_some_and(|c| !c.is_finite() || c < 0.0) {
-            self.identity.cost_per_cubic_meter = None;
-            fixes += 1;
+        for rate in [&mut self.identity.cost_per_cubic_meter, &mut self.identity.cost_per_square_meter] {
+            if rate.is_some_and(|c| !c.is_finite() || c < 0.0) {
+                *rate = None;
+                fixes += 1;
+            }
         }
         for (_, v) in self.physical.values_mut() {
             if v.is_some_and(|x| !x.is_finite()) {

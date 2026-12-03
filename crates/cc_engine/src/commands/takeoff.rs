@@ -1,5 +1,6 @@
 //! Material takeoff: the volume of each material in the model.
 
+use super::cost_estimate::{amount, price_cents};
 use crate::error::{EngineError, Result};
 use crate::refs::{self, Ref};
 use crate::{Command, CommandKind, Session};
@@ -33,6 +34,28 @@ struct Total {
     elements: usize,
     categories: BTreeMap<String, f64>,
     category_elements: BTreeMap<String, usize>,
+}
+
+#[derive(Default)]
+struct Estimate {
+    subtotal: i64,
+    unpriced_materials: u64,
+    unpriced_quantity: f64,
+}
+
+impl Estimate {
+    fn add(&mut self, quantity: f64, rate: Option<f64>) -> Result<Option<f64>> {
+        if let Some(rate) = rate {
+            let cents = price_cents(quantity * rate)?;
+            self.subtotal =
+                self.subtotal.checked_add(cents).ok_or_else(|| EngineError::invalid(crate::t!("cost-out-of-range")))?;
+            Ok(Some(amount(cents)))
+        } else {
+            self.unpriced_materials += 1;
+            self.unpriced_quantity += quantity;
+            Ok(None)
+        }
+    }
 }
 
 impl Command for MaterialTakeoff {
@@ -90,9 +113,7 @@ impl Command for MaterialTakeoff {
             }
         }
         let mut materials = Vec::with_capacity(totals.len());
-        let mut subtotal = 0i64;
-        let mut unpriced_materials = 0u64;
-        let mut unpriced_volume = 0.0;
+        let mut estimate = Estimate::default();
         for (material, t) in totals {
             let mut row = json!({
                 "material": material,
@@ -102,32 +123,90 @@ impl Command for MaterialTakeoff {
                 "category_elements": t.category_elements
             });
             if self.estimate_by_volume {
-                use super::cost_estimate::{amount, price_cents};
                 let price = project.material(&material).and_then(|m| m.identity.cost_per_cubic_meter);
-                let cost = if let Some(price) = price {
-                    let cents = price_cents(price * t.volume)?;
-                    subtotal = subtotal
-                        .checked_add(cents)
-                        .ok_or_else(|| EngineError::invalid(crate::t!("cost-out-of-range")))?;
-                    Some(amount(cents))
-                } else {
-                    unpriced_materials += 1;
-                    unpriced_volume += t.volume;
-                    None
-                };
                 row["cost_per_cubic_meter"] = json!(price);
-                row["estimated_cost"] = json!(cost);
+                row["estimated_cost"] = json!(estimate.add(t.volume, price)?);
             }
             materials.push(row);
         }
         let mut out = json!({ "materials": materials });
         if self.estimate_by_volume {
             out["estimate"] = json!({
-                "priced_subtotal": super::cost_estimate::amount(subtotal),
-                "unpriced_materials": unpriced_materials,
-                "unpriced_volume": unpriced_volume,
+                "priced_subtotal": amount(estimate.subtotal),
+                "unpriced_materials": estimate.unpriced_materials,
+                "unpriced_volume": estimate.unpriced_quantity,
             });
         }
         Ok(out)
+    }
+}
+
+/// Measure faces with an applied paint material and optionally price each finish
+/// by square meter. Uses the finished geometry, after wall openings and repainting.
+#[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PaintedFinishTakeoff {
+    /// Only elements of these categories (default: all model categories except terrain).
+    #[serde(default)]
+    pub categories: Vec<String>,
+    /// Include elements assigned to this base level (id or name).
+    pub level: Option<Ref>,
+    /// Use a model view's phase, options and permanent visibility (id or name), independent of crop or cut.
+    pub view: Option<Ref>,
+}
+
+impl Command for PaintedFinishTakeoff {
+    const NAME: &'static str = "painted_finish_takeoff";
+    const KIND: CommandKind = CommandKind::Query;
+
+    fn run(self, session: &mut Session) -> Result<Value> {
+        let only: BTreeSet<Category> = self.categories.iter().map(|n| refs::category(n)).collect::<Result<_>>()?;
+        let (project, geometry) = session.project_and_geometry();
+        let level = super::review_scope::level(project, self.level.as_ref())?;
+        let visible = super::review_scope::visible(project, geometry, self.view.as_ref())?;
+        let primary = project.shown_options(None);
+        let mut totals = BTreeMap::<String, (f64, u64)>::new();
+        for element in project.elements.values().filter(|e| !e.paints.is_empty()) {
+            let category = element.category();
+            if !Category::MODEL.contains(&category)
+                || category == Category::Topography
+                || (!only.is_empty() && !only.contains(&category))
+                || level.is_some_and(|l| l != element.level)
+                || !visible.as_ref().map_or_else(
+                    || element.phase_demolished.is_none() && element.design_option.is_none_or(|o| primary.contains(&o)),
+                    |ids| ids.contains(&element.id),
+                )
+            {
+                continue;
+            }
+            let solids: Vec<_> = geometry.body_of(element.id).filter(|s| s.detail.shows(DetailLevel::Fine)).collect();
+            for (material, area) in cc_geom::paint::painted_area(&solids) {
+                if area.is_finite() && area > 1e-9 {
+                    let (total, count) = totals.entry(material).or_default();
+                    *total += area;
+                    *count += 1;
+                }
+            }
+        }
+        let mut materials = Vec::with_capacity(totals.len());
+        let mut estimate = Estimate::default();
+        for (material, (area, elements)) in totals {
+            let rate = project.material(&material).and_then(|m| m.identity.cost_per_square_meter);
+            materials.push(json!({
+                "material": material,
+                "area": area,
+                "elements": elements,
+                "cost_per_square_meter": rate,
+                "estimated_cost": estimate.add(area, rate)?,
+            }));
+        }
+        Ok(json!({
+            "materials": materials,
+            "estimate": {
+                "priced_subtotal": amount(estimate.subtotal),
+                "unpriced_materials": estimate.unpriced_materials,
+                "unpriced_area": estimate.unpriced_quantity,
+            },
+        }))
     }
 }

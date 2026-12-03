@@ -516,9 +516,14 @@ pub fn workspace_ribbon(ui: &mut Ui, state: &mut AppState) {
         crate::component_env::ribbon(ui, state);
     } else if state.canvas_focus {
         ui.horizontal(|ui| {
-            for command in
-                [UiCommand::Save, UiCommand::Undo, UiCommand::Redo, UiCommand::ZoomFit, UiCommand::CommandPalette]
-            {
+            for command in [
+                UiCommand::Save,
+                UiCommand::Undo,
+                UiCommand::Redo,
+                UiCommand::ZoomFit,
+                UiCommand::Render,
+                UiCommand::CommandPalette,
+            ] {
                 command_icon(ui, state, command);
             }
             ui.separator();

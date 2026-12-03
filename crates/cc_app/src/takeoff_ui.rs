@@ -1,5 +1,4 @@
-//! The material takeoff window (`material_takeoff`): the volume of each
-//! material, copied as a table for a spreadsheet.
+//! Material volumes and painted finishes with optional unit prices.
 
 use crate::dialog::Dialog;
 use crate::review_filters;
@@ -7,9 +6,17 @@ use crate::state::AppState;
 use crate::t;
 use crate::theme;
 use cc_core::Category;
-use cc_engine::commands::takeoff::MaterialTakeoff;
+use cc_engine::commands::takeoff::{MaterialTakeoff, PaintedFinishTakeoff};
 use egui::{Context, Ui};
 use serde_json::Value;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Quantities,
+    VolumeCosts,
+    PaintedFinishes,
+}
 
 pub fn show(ctx: &Context, state: &mut AppState) {
     if !state.dialogs.takeoff {
@@ -20,28 +27,33 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     let mut filters = state.dialogs.takeoff_filters;
     filters.normalize(state.project(), view);
     let scope_view = view.filter(|_| filters.use_view);
+    let mode = state.dialogs.takeoff_mode;
     if filters != state.dialogs.takeoff_filters
         || state.dialogs.takeoff_result.as_ref().is_none_or(|(r, v, _)| (*r, *v) != (revision, scope_view))
     {
-        let cmd = MaterialTakeoff {
-            categories: review_filters::categories(filters.category),
-            level: filters.level_ref(),
-            view: filters.view_ref(view),
-            estimate_by_volume: state.dialogs.takeoff_estimate,
+        let categories = review_filters::categories(filters.category);
+        let level = filters.level_ref();
+        let view = filters.view_ref(view);
+        let result = match mode {
+            Mode::PaintedFinishes => state.session.run(PaintedFinishTakeoff { categories, level, view }),
+            Mode::Quantities | Mode::VolumeCosts => state.session.run(MaterialTakeoff {
+                categories,
+                level,
+                view,
+                estimate_by_volume: mode == Mode::VolumeCosts,
+            }),
         };
-        let result = state.session.run(cmd).map_err(|err| err.message);
-        state.dialogs.takeoff_result = Some((revision, scope_view, result));
+        state.dialogs.takeoff_result = Some((revision, scope_view, result.map_err(|err| err.message)));
     }
     let result = state.dialogs.takeoff_result.as_ref().map(|r| &r.2);
     let out = result.and_then(|result| result.as_ref().ok());
-    let estimate = state.dialogs.takeoff_estimate;
-    let mut show_estimate = estimate;
+    let mut next_mode = mode;
     let mut breakdown = state.dialogs.takeoff_breakdown;
-    let show_breakdown = breakdown && !estimate;
-    let rows = report_rows(out, show_breakdown, estimate);
-    let titles = header(show_breakdown, estimate);
+    let show_breakdown = breakdown && mode == Mode::Quantities;
+    let rows = report_rows(out, show_breakdown, mode);
+    let titles = header(show_breakdown, mode);
     let mut copy = None;
-    let width = if estimate { 690.0 } else { 550.0 };
+    let width = if mode == Mode::Quantities { 550.0 } else { 690.0 };
     let response = Dialog::new("takeoff", t!("dlg-takeoff")).width(width).show(
         ctx,
         |ui| {
@@ -50,17 +62,23 @@ pub fn show(ctx: &Context, state: &mut AppState) {
                 Category::MODEL.contains(&c) && !matches!(c, Category::Topography | Category::Niche)
             });
             ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut show_estimate, t!("takeoff-estimate"));
-                ui.add_enabled_ui(!show_estimate, |ui| ui.checkbox(&mut breakdown, t!("review-category-breakdown")));
+                ui.selectable_value(&mut next_mode, Mode::Quantities, t!("takeoff-quantities"));
+                ui.selectable_value(&mut next_mode, Mode::VolumeCosts, t!("takeoff-estimate"));
+                ui.selectable_value(&mut next_mode, Mode::PaintedFinishes, t!("takeoff-painted-finishes"));
             });
+            if next_mode == Mode::Quantities {
+                ui.checkbox(&mut breakdown, t!("review-category-breakdown"));
+            }
             ui.separator();
             if let Some(Err(error)) = result {
                 ui.colored_label(theme::PALETTE.danger, error);
             } else {
-                if let Some(estimate) = out.and_then(|out| out.get("estimate")) {
-                    estimate_summary(ui, estimate);
+                if let Some(estimate) = out.and_then(|out| out.get("estimate"))
+                    && !rows.is_empty()
+                {
+                    estimate_summary(ui, estimate, mode);
                 }
-                body(ui, &titles, &rows, show_breakdown, filters.use_view);
+                body(ui, &titles, &rows, show_breakdown, filters.use_view, mode);
             }
         },
         |f| {
@@ -73,12 +91,12 @@ pub fn show(ctx: &Context, state: &mut AppState) {
         ctx.copy_text(table_text(&titles, &rows));
     }
     state.dialogs.takeoff_breakdown = breakdown;
-    if filters != state.dialogs.takeoff_filters || show_estimate != estimate {
+    if filters != state.dialogs.takeoff_filters || next_mode != mode {
         state.dialogs.takeoff_filters = filters;
-        state.dialogs.takeoff_estimate = show_estimate;
+        state.dialogs.takeoff_mode = next_mode;
         state.dialogs.takeoff_result = None;
         ctx.request_repaint();
-    } else if breakdown != show_breakdown && !estimate {
+    } else if breakdown != show_breakdown && mode == Mode::Quantities {
         ctx.request_repaint();
     }
     if (response.clicked.is_some() && !copied) || response.dismissed {
@@ -88,7 +106,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
 }
 
 /// Material, optional category, count and volume of each row, as shown.
-fn report_rows(out: Option<&Value>, breakdown: bool, estimate: bool) -> Vec<Vec<String>> {
+fn report_rows(out: Option<&Value>, breakdown: bool, mode: Mode) -> Vec<Vec<String>> {
     let list = out.and_then(|o| o["materials"].as_array()).map(Vec::as_slice).unwrap_or_default();
     let mut rows = Vec::new();
     for m in list {
@@ -108,12 +126,18 @@ fn report_rows(out: Option<&Value>, breakdown: bool, estimate: bool) -> Vec<Vec<
         } else {
             let volume = m["volume"].as_f64().unwrap_or_default();
             let mut row = vec![name, m["elements"].to_string()];
-            if estimate {
-                row.push(cc_views::format::number(volume, 3));
-                row.push(optional_amount(&m["cost_per_cubic_meter"], 6));
-                row.push(optional_amount(&m["estimated_cost"], 2));
-            } else {
-                row.push(cc_views::format::volume(volume));
+            match mode {
+                Mode::Quantities => row.push(cc_views::format::volume(volume)),
+                Mode::VolumeCosts => row.extend([
+                    cc_views::format::number(volume, 3),
+                    rate_text(&m["cost_per_cubic_meter"]),
+                    optional_amount(&m["estimated_cost"], 2),
+                ]),
+                Mode::PaintedFinishes => row.extend([
+                    optional_amount(&m["area"], 3),
+                    rate_text(&m["cost_per_square_meter"]),
+                    optional_amount(&m["estimated_cost"], 2),
+                ]),
             }
             rows.push(row);
         }
@@ -125,16 +149,24 @@ fn optional_amount(value: &Value, decimals: usize) -> String {
     value.as_f64().map_or_else(|| "—".to_string(), |value| cc_views::format::number(value, decimals))
 }
 
-fn header(breakdown: bool, estimate: bool) -> Vec<String> {
+fn rate_text(value: &Value) -> String {
+    value.as_f64().map_or_else(|| "—".to_string(), |rate| cc_views::format::trimmed(rate, 6))
+}
+
+fn header(breakdown: bool, mode: Mode) -> Vec<String> {
     let mut titles = vec![t!("takeoff-material")];
     if breakdown {
         titles.push(t!("prop-category"));
     }
     titles.push(t!("takeoff-elements"));
-    if estimate {
-        titles.extend([t!("takeoff-volume-m3"), t!("material-cost-per-volume"), t!("cost-line-total")]);
-    } else {
-        titles.push(t!("takeoff-volume"));
+    match mode {
+        Mode::Quantities => titles.push(t!("takeoff-volume")),
+        Mode::VolumeCosts => {
+            titles.extend([t!("takeoff-volume-m3"), t!("material-cost-per-volume"), t!("cost-line-total")])
+        }
+        Mode::PaintedFinishes => {
+            titles.extend([t!("takeoff-area-m2"), t!("material-cost-per-area"), t!("cost-line-total")])
+        }
     }
     titles
 }
@@ -148,19 +180,26 @@ fn table_text(titles: &[String], rows: &[Vec<String>]) -> String {
         .join("\n")
 }
 
-fn estimate_summary(ui: &mut Ui, estimate: &Value) {
+fn estimate_summary(ui: &mut Ui, estimate: &Value, mode: Mode) {
     let subtotal = cc_views::format::money(estimate["priced_subtotal"].as_f64().unwrap_or_default());
     let count = estimate["unpriced_materials"].as_u64().unwrap_or_default();
-    let volume = cc_views::format::number(estimate["unpriced_volume"].as_f64().unwrap_or_default(), 3);
+    let unpriced = if mode == Mode::PaintedFinishes {
+        let area = optional_amount(&estimate["unpriced_area"], 3);
+        t!("takeoff-unpriced-area", "count" => count, "area" => area)
+    } else {
+        let volume = optional_amount(&estimate["unpriced_volume"], 3);
+        t!("takeoff-unpriced", "count" => count, "volume" => volume)
+    };
     ui.horizontal_wrapped(|ui| {
         ui.strong(t!("cost-priced-total", "value" => subtotal));
-        ui.label(theme::muted(t!("takeoff-unpriced", "count" => count, "volume" => volume)));
+        ui.label(theme::muted(unpriced));
     });
 }
 
-fn body(ui: &mut Ui, titles: &[String], rows: &[Vec<String>], breakdown: bool, scoped_view: bool) {
+fn body(ui: &mut Ui, titles: &[String], rows: &[Vec<String>], breakdown: bool, scoped_view: bool, mode: Mode) {
     if rows.is_empty() {
-        ui.label(t!("takeoff-none"));
+        let empty = if mode == Mode::PaintedFinishes { t!("takeoff-no-painted-finishes") } else { t!("takeoff-none") };
+        ui.label(empty);
     } else {
         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
             egui::Grid::new("takeoff-grid").striped(true).num_columns(titles.len()).spacing([18.0, 6.0]).show(

@@ -8059,10 +8059,10 @@ fn updates_come_from_this_repository() {
 /// which a sample project opens with its ribbon.
 #[test]
 fn the_application_starts_and_opens_a_sample() {
+    // The headless harness exercises startup on hosts without a graphics adapter.
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1440.0, 900.0))
         .with_step_dt(0.25)
-        .wgpu()
         .build_eframe(|cc| crate::app::ConstructApp::new(cc, crate::app::Args::default()).with_splash());
     harness.run_steps(16);
     assert!(harness.query_by_label("Mis Planos").is_some(), "the home screen follows the splash");
@@ -8115,10 +8115,13 @@ fn the_material_takeoff_lists_and_copies_the_materials() {
     assert!(harness.state().dialogs.takeoff, "copying keeps the window open");
     harness.get_by_label(&t!("takeoff-estimate")).click();
     harness.run();
-    assert!(harness.state().dialogs.takeoff_estimate);
+    assert_eq!(harness.state().dialogs.takeoff_mode, crate::takeoff_ui::Mode::VolumeCosts);
     assert!(harness.query_by_label(&t!("material-cost-per-volume")).is_some());
     assert!(harness.query_by_label(&t!("cost-line-total")).is_some());
-    harness.get_by_label(&t!("takeoff-estimate")).click();
+    harness.get_by_label(&t!("takeoff-painted-finishes")).click();
+    harness.run();
+    assert!(harness.query_by_label(&t!("takeoff-no-painted-finishes")).is_some());
+    harness.get_by_label(&t!("takeoff-quantities")).click();
     harness.run();
     assert!(harness.state().dialogs.takeoff_breakdown);
     harness.key_press(egui::Key::Escape);
@@ -8376,6 +8379,7 @@ fn compact_ribbon_and_canvas_focus_make_room_for_the_drawing() {
     harness.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::F1);
     harness.run();
     assert!(harness.state().canvas_focus);
+    assert!(harness.query_by_role_and_label(Role::Button, &t!("action-render")).is_some());
     let focused = size(&harness);
     assert!(focused.x > compact.x + 100.0 && focused.y > compact.y + 30.0, "{compact:?} to {focused:?}");
     harness.get_by_role_and_label(Role::Button, &t!("action-exit-canvas-focus")).click();

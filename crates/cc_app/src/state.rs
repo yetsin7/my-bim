@@ -90,7 +90,7 @@ pub struct Dialogs {
     pub takeoff_result: Option<(u64, Option<ViewId>, Result<serde_json::Value, String>)>,
     pub takeoff_filters: crate::review_filters::Filters,
     pub takeoff_breakdown: bool,
-    pub takeoff_estimate: bool,
+    pub takeoff_mode: crate::takeoff_ui::Mode,
     pub cost_estimate: Option<crate::cost_ui::CostDialog>,
     pub lps_class: cc_core::LpsClass,
     pub lps_result: Option<(cc_core::LpsClass, u64, serde_json::Value)>,

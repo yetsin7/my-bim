@@ -488,12 +488,19 @@ The *MEP → Communications* group places racks and data outlets. They show in t
 
 In **Materials → Identity → Product Information**, enable **Has a price**
 beside **Price per m³** and enter the rate in the project currency.
-Open **Manage → Material Takeoff** and enable **Costs by volume** to see the
+Open **Manage → Material Takeoff** and select **Costs by volume** to see the
 measured volume, rate and estimated amount for each material. The subtotal
 adds each material's amount rounded to two decimals. The report also shows
 the volume and number of material rows with prices still to enter. Volume
 is shown in cubic meters in this mode to match the rate. **Copy Table**
 includes the cost columns and the quantities for the current filters.
+
+Choose **Painted finishes** in the same window to measure surfaces that
+have a material applied with **Paint**. It uses the model's current faces,
+including openings and replacement paint. Set **Price per m²** in the
+material's identity to estimate the finish cost. The table shows the measured
+area, the rate and the amount for each finish. It also totals the area with no
+price yet. The category, level and current-view filters apply to both reports.
 
 ## Construction phases
 
@@ -791,9 +798,9 @@ A tab in the collapsed ribbon opens its tools over the drawing.
 
 Choose **Focus Canvas** or press **Ctrl+Shift+F1** (**⌘+Shift+F1** on macOS)
 to hide the Project Browser, Properties and auxiliary editors while you
-draw. The current tool's options and the sketch or family editor's actions
-remain available. **Exit Canvas Focus** brings the panels back in their
-previous positions.
+draw. Use the short toolbar to save, undo, fit the view or render from the
+drawing. The current tool's options and the sketch or family editor's actions
+remain available. **Exit Canvas Focus** brings the panels back in their previous positions.
 
 ## Cost estimate by type
 

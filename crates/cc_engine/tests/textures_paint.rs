@@ -125,6 +125,43 @@ fn painted_area(s: &mut Session, id: u64) -> f64 {
 }
 
 #[test]
+fn painted_finish_takeoff_measures_and_prices_the_current_coating() {
+    let mut s = Session::default();
+    for material in ["Old paint", "New paint"] {
+        run(&mut s, "material_create", json!({"name":material}));
+    }
+    let id = wall(&mut s, 5.0);
+    let south = face_point(&mut s, id, -DVec3::Y);
+    let north = face_point(&mut s, id, DVec3::Y);
+    run(&mut s, "paint", json!({"element":id,"point":south.to_array(),"material":"Old paint"}));
+    run(&mut s, "paint", json!({"element":id,"point":south.to_array(),"material":"New paint"}));
+    run(&mut s, "paint", json!({"element":id,"point":north.to_array(),"material":"Old paint"}));
+    run(&mut s, "material_set", json!({"material":"New paint","values":{"identity":{"cost_per_square_meter":7.5}}}));
+
+    let report = run(&mut s, "painted_finish_takeoff", json!({"categories":["wall"]}));
+    assert_eq!(report["materials"][0]["material"], "New paint");
+    assert_eq!(report["materials"][0]["area"], 15.0);
+    assert_eq!(report["materials"][0]["estimated_cost"], 112.5);
+    assert_eq!(report["materials"][1]["area"], 15.0);
+    assert!(report["materials"][1]["estimated_cost"].is_null());
+    assert_eq!(report["estimate"], json!({"priced_subtotal":112.5,"unpriced_materials":1,"unpriced_area":15.0}));
+    let report = run(&mut s, "painted_finish_takeoff", json!({"categories":["floor"]}));
+    assert_eq!(report["materials"], json!([]));
+
+    let window =
+        run(&mut s, "window_type_create", json!({"name":"Opening for paint","width":1.0,"height":1.0,"sill":1.0}));
+    run(&mut s, "window_create", json!({"wall":id,"point":[3.6,0.0],"type":window["id"]}));
+    let report = run(&mut s, "painted_finish_takeoff", json!({}));
+    assert!((report["materials"][0]["area"].as_f64().unwrap() - 14.0).abs() < 1e-6);
+    assert_eq!(report["estimate"]["priced_subtotal"], 105.0);
+
+    let plan = run(&mut s, "views_list", json!({"category":"floor_plan"}))[0]["id"].clone();
+    run(&mut s, "view_graphics_set", json!({"view":plan,"category":"wall","visible":false}));
+    let report = run(&mut s, "painted_finish_takeoff", json!({"view":plan}));
+    assert_eq!(report["materials"], json!([]));
+}
+
+#[test]
 fn faces_are_painted_and_the_paint_follows_them() {
     let mut s = Session::default();
     let green = run(&mut s, "material_create", json!({"name": "Verde", "color": [20, 160, 40]}))["name"].clone();

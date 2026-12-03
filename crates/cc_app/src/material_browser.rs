@@ -427,21 +427,12 @@ fn identity(ui: &mut Ui, state: &mut AppState, m: &Material) {
         ui.label(theme::muted(t!("info-cost")));
         optional_value(ui, state, m, "cost", m.identity.cost, "", |m, v| m.identity.cost = v);
         ui.end_row();
-        ui.label(theme::muted(t!("material-cost-per-volume")));
-        ui.horizontal(|ui| {
-            let mut enabled = m.identity.cost_per_cubic_meter.is_some();
-            let mut price = m.identity.cost_per_cubic_meter.unwrap_or(0.0);
-            let toggled = ui.checkbox(&mut enabled, t!("cost-enabled")).changed();
-            let value = ui.add_enabled(enabled, DragValue::new(&mut price).range(0.0..=f64::MAX).max_decimals(6));
-            if toggled || value.changed() {
-                update(state, &m.name, "cost-per-m3", |m| m.identity.cost_per_cubic_meter = enabled.then_some(price));
-            }
-            done(state, &value);
-            if toggled {
-                state.session.doc.break_merge();
-            }
+        estimate_rate(ui, state, m, "material-cost-per-volume", m.identity.cost_per_cubic_meter, |m, rate| {
+            m.identity.cost_per_cubic_meter = rate;
         });
-        ui.end_row();
+        estimate_rate(ui, state, m, "material-cost-per-area", m.identity.cost_per_square_meter, |m, rate| {
+            m.identity.cost_per_square_meter = rate;
+        });
         text_row(ui, state, m, t!("info-url"), "url", |m| &m.identity.url, |m, v| m.identity.url = v);
     });
     heading(ui, t!("mat-annotation"));
@@ -449,6 +440,33 @@ fn identity(ui: &mut Ui, state: &mut AppState, m: &Material) {
         text_row(ui, state, m, t!("info-keynote"), "keynote", |m| &m.identity.keynote, |m, v| m.identity.keynote = v);
         text_row(ui, state, m, t!("col-mark"), "mark", |m| &m.identity.mark, |m, v| m.identity.mark = v);
     });
+}
+
+fn estimate_rate(
+    ui: &mut Ui,
+    state: &mut AppState,
+    material: &Material,
+    label: &'static str,
+    rate: Option<f64>,
+    set: fn(&mut Material, Option<f64>),
+) {
+    let caption = ui.label(theme::muted(tr(label)));
+    ui.horizontal(|ui| {
+        let mut enabled = rate.is_some();
+        let mut price = rate.unwrap_or(0.0);
+        let toggled = ui.checkbox(&mut enabled, t!("cost-enabled")).labelled_by(caption.id).changed();
+        let value = ui
+            .add_enabled(enabled, DragValue::new(&mut price).range(0.0..=f64::MAX).max_decimals(6))
+            .labelled_by(caption.id);
+        if toggled || value.changed() {
+            update(state, &material.name, label, |m| set(m, enabled.then_some(price)));
+        }
+        done(state, &value);
+        if toggled {
+            state.session.doc.break_merge();
+        }
+    });
+    ui.end_row();
 }
 
 /// A number that may be unset: a checkbox plus a value.

@@ -224,6 +224,7 @@ registry![
         query::ScheduleTable,
         interference::InterferenceCheck,
         takeoff::MaterialTakeoff,
+        takeoff::PaintedFinishTakeoff,
         cost_estimate::ModelCostEstimate,
     ],
     "Creating elements" => [
