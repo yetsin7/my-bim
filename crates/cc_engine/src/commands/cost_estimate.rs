@@ -41,7 +41,7 @@ pub struct ModelCostEstimate {
     pub view: Option<Ref>,
 }
 
-fn price_cents(price: f64) -> Result<i64> {
+pub(super) fn price_cents(price: f64) -> Result<i64> {
     let cents = (100.0 * price).round();
     if cents >= i64::MIN as f64 && cents < i64::MAX as f64 {
         return Ok(cents as i64);
@@ -49,7 +49,7 @@ fn price_cents(price: f64) -> Result<i64> {
     Err(EngineError::invalid(t!("cost-out-of-range")))
 }
 
-fn amount(cents: i64) -> f64 {
+pub(super) fn amount(cents: i64) -> f64 {
     cents as f64 / 100.0
 }
 

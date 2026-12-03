@@ -61,3 +61,46 @@ fn takeoff_combines_base_level_with_permanent_view_visibility() {
     run(&mut s, "view_graphics_set", json!({"view": plan, "category": "wall", "visible": false}));
     assert_eq!(total(&run(&mut s, "material_takeoff", json!({"view": plan, "level": upper}))), 0.0);
 }
+
+#[test]
+fn takeoff_prices_material_volumes_and_keeps_missing_rates_visible() {
+    let mut s = Session::default();
+    for name in ["Priced concrete", "Unpriced finish"] {
+        run(&mut s, "material_create", json!({"name":name}));
+    }
+    let wall_type = s.project().default_type(cc_core::Category::Wall).unwrap().0;
+    run(
+        &mut s,
+        "type_set",
+        json!({"type":wall_type,"params":{"layers":[
+            {"material":"Priced concrete","thickness":0.2,"function":"Structure"},
+            {"material":"Unpriced finish","thickness":0.02,"function":"Finish"}
+        ]}}),
+    );
+    run(&mut s, "wall_create", json!({"type":wall_type,"start":[0,0],"end":[5,0],"height":3}));
+    run(
+        &mut s,
+        "material_set",
+        json!({"material":"Priced concrete","values":{"identity":{"cost_per_cubic_meter":85.25}}}),
+    );
+    let normal = run(&mut s, "material_takeoff", json!({}));
+    assert!(normal.get("estimate").is_none());
+    let priced = run(&mut s, "material_takeoff", json!({"estimate_by_volume":true}));
+    assert_eq!(priced["materials"][0]["material"], "Priced concrete");
+    assert_eq!(priced["materials"][0]["cost_per_cubic_meter"], 85.25);
+    assert_eq!(priced["materials"][0]["estimated_cost"], 255.75);
+    assert!(priced["materials"][1]["estimated_cost"].is_null());
+    assert_eq!(priced["estimate"]["priced_subtotal"], 255.75);
+    assert_eq!(priced["estimate"]["unpriced_materials"], 1);
+    assert!((priced["estimate"]["unpriced_volume"].as_f64().unwrap() - 0.3).abs() < 1e-9);
+
+    run(
+        &mut s,
+        "material_set",
+        json!({"material":"Unpriced finish","values":{"identity":{"cost_per_cubic_meter":0.0}}}),
+    );
+    let priced = run(&mut s, "material_takeoff", json!({"estimate_by_volume":true}));
+    assert_eq!(priced["materials"][1]["estimated_cost"], 0.0);
+    assert_eq!(priced["estimate"]["unpriced_materials"], 0);
+    assert_eq!(priced["estimate"]["priced_subtotal"], 255.75);
+}

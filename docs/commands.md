@@ -485,6 +485,7 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `categories` | [string, …] | optional | Only elements of these categories (default: all). |
+| `estimate_by_volume` | boolean | optional | Include prices per cubic meter, estimated amounts and unpriced material quantities. |
 | `level` | id or name | optional | Include elements assigned to this base level (id or name). |
 | `view` | id or name | optional | Use a model view's phase, options and permanent visibility (id or name), independent of crop or cut. |
 

@@ -484,6 +484,17 @@ The *MEP → Communications* group places racks and data outlets. They show in t
 - **Doors and windows** line up with it in plans, even where a wall covers its lines: the center of the opening, or either of its edges, snaps to a line of the drawing (or of the plan's underlay) that crosses the wall, such as a window's axis or a jamb, and to points within reach, such as the end of an axis drawn outside the wall; a square marks the point and a dashed line the part of the opening on it. The opening keeps to the wall while the pointer is a little off it. While placing, temporary dimensions run from the opening's center to both ends of the wall; type a distance to place the center that far from the wall's start, or press Tab and type it from the wall's end, then press Enter (or click). Backspace edits the value and Esc drops it. The window and niche tools have a *Sill Height* field in the options bar: it shows the type's sill, and a value typed or dragged there is the sill of the windows or niches placed next, until another type or tool is picked (doors have none).
 - **Modify → Explode** (also the *Explode* button in its properties) turns the selected imported drawing into native elements of its view, in one undo step: its lines, polylines, arcs and circles become detail lines (one per segment; ellipses and splines come out as their segments), its fills filled regions of a solid type of their color, its texts text notes of a type of their size on paper. Each layer becomes a line style of its name and color (*Annotate → Line Styles*), reused when one of that name exists; hidden layers are left out, and the result lands where the drawing was (units, scale, rotation, mirror). Pictures stay as an imported drawing; the color mode and halftone are not carried over. What it made is selected. A drawing that would make more than 100,000 elements is refused: hide layers first.
 
+## Material costs by volume
+
+In **Materials → Identity → Product Information**, enable **Has a price**
+beside **Price per m³** and enter the rate in the project currency.
+Open **Manage → Material Takeoff** and enable **Costs by volume** to see the
+measured volume, rate and estimated amount for each material. The subtotal
+adds each material's amount rounded to two decimals. The report also shows
+the volume and number of material rows with prices still to enter. Volume
+is shown in cubic meters in this mode to match the rate. **Copy Table**
+includes the cost columns and the quantities for the current filters.
+
 ## Construction phases
 
 - **View → Browser Organization** (also *Browser Organization…* in the menu of a group in the project browser) sets how the browser groups the views. *Default* lists them by view type alone, as before. *New* adds a named scheme that groups by view type and then by level, so each plan type holds a group per level with that level's plans; the lists under the schemes change what it groups by, from the outermost group in: *View type*, *Level*, *Discipline* (architecture, structure and each building service, for plans) and *Phase*. A view without a value for a criterion (a section has no level) stays beside that criterion's groups. The marked scheme is the one in use and the browser follows it at once; its name is edited in place and *Delete* removes it. Groups fold and unfold with a click and show how many views they hold; plans come in the order of their levels. The schemes are kept in the project. OK keeps the changes, Cancel undoes them.

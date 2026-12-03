@@ -1,6 +1,6 @@
 //! Material takeoff: the volume of each material in the model.
 
-use crate::error::Result;
+use crate::error::{EngineError, Result};
 use crate::refs::{self, Ref};
 use crate::{Command, CommandKind, Session};
 use cc_core::{Category, DetailLevel, Element};
@@ -22,6 +22,9 @@ pub struct MaterialTakeoff {
     pub level: Option<Ref>,
     /// Use a model view's phase, options and permanent visibility (id or name), independent of crop or cut.
     pub view: Option<Ref>,
+    /// Include prices per cubic meter, estimated amounts and unpriced material quantities.
+    #[serde(default)]
+    pub estimate_by_volume: bool,
 }
 
 #[derive(Default)]
@@ -86,18 +89,45 @@ impl Command for MaterialTakeoff {
                 *total.category_elements.entry(category).or_default() += 1;
             }
         }
-        let materials: Vec<Value> = totals
-            .into_iter()
-            .map(|(material, t)| {
-                json!({
-                    "material": material,
-                    "volume": t.volume,
-                    "elements": t.elements,
-                    "categories": t.categories,
-                    "category_elements": t.category_elements
-                })
-            })
-            .collect();
-        Ok(json!({ "materials": materials }))
+        let mut materials = Vec::with_capacity(totals.len());
+        let mut subtotal = 0i64;
+        let mut unpriced_materials = 0u64;
+        let mut unpriced_volume = 0.0;
+        for (material, t) in totals {
+            let mut row = json!({
+                "material": material,
+                "volume": t.volume,
+                "elements": t.elements,
+                "categories": t.categories,
+                "category_elements": t.category_elements
+            });
+            if self.estimate_by_volume {
+                use super::cost_estimate::{amount, price_cents};
+                let price = project.material(&material).and_then(|m| m.identity.cost_per_cubic_meter);
+                let cost = if let Some(price) = price {
+                    let cents = price_cents(price * t.volume)?;
+                    subtotal = subtotal
+                        .checked_add(cents)
+                        .ok_or_else(|| EngineError::invalid(crate::t!("cost-out-of-range")))?;
+                    Some(amount(cents))
+                } else {
+                    unpriced_materials += 1;
+                    unpriced_volume += t.volume;
+                    None
+                };
+                row["cost_per_cubic_meter"] = json!(price);
+                row["estimated_cost"] = json!(cost);
+            }
+            materials.push(row);
+        }
+        let mut out = json!({ "materials": materials });
+        if self.estimate_by_volume {
+            out["estimate"] = json!({
+                "priced_subtotal": super::cost_estimate::amount(subtotal),
+                "unpriced_materials": unpriced_materials,
+                "unpriced_volume": unpriced_volume,
+            });
+        }
+        Ok(out)
     }
 }

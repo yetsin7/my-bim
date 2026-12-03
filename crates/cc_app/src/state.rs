@@ -87,9 +87,10 @@ pub struct Dialogs {
     pub interference_against: Option<cc_core::Category>,
     /// The material takeoff, with its last result (revision, view scope, command output).
     pub takeoff: bool,
-    pub takeoff_result: Option<(u64, Option<ViewId>, serde_json::Value)>,
+    pub takeoff_result: Option<(u64, Option<ViewId>, Result<serde_json::Value, String>)>,
     pub takeoff_filters: crate::review_filters::Filters,
     pub takeoff_breakdown: bool,
+    pub takeoff_estimate: bool,
     pub cost_estimate: Option<crate::cost_ui::CostDialog>,
     pub lps_class: cc_core::LpsClass,
     pub lps_result: Option<(cc_core::LpsClass, u64, serde_json::Value)>,

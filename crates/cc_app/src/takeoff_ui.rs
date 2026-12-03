@@ -27,24 +27,41 @@ pub fn show(ctx: &Context, state: &mut AppState) {
             categories: review_filters::categories(filters.category),
             level: filters.level_ref(),
             view: filters.view_ref(view),
+            estimate_by_volume: state.dialogs.takeoff_estimate,
         };
-        state.dialogs.takeoff_result = crate::actions::run_command(state, cmd).map(|out| (revision, scope_view, out));
+        let result = state.session.run(cmd).map_err(|err| err.message);
+        state.dialogs.takeoff_result = Some((revision, scope_view, result));
     }
-    let out = state.dialogs.takeoff_result.as_ref().map(|r| &r.2);
+    let result = state.dialogs.takeoff_result.as_ref().map(|r| &r.2);
+    let out = result.and_then(|result| result.as_ref().ok());
+    let estimate = state.dialogs.takeoff_estimate;
+    let mut show_estimate = estimate;
     let mut breakdown = state.dialogs.takeoff_breakdown;
-    let mut rows = Vec::new();
+    let show_breakdown = breakdown && !estimate;
+    let rows = report_rows(out, show_breakdown, estimate);
+    let titles = header(show_breakdown, estimate);
     let mut copy = None;
-    let response = Dialog::new("takeoff", t!("dlg-takeoff")).width(550.0).show(
+    let width = if estimate { 690.0 } else { 550.0 };
+    let response = Dialog::new("takeoff", t!("dlg-takeoff")).width(width).show(
         ctx,
         |ui| {
             filters.show_level_and_view(ui, state.project(), view);
             review_filters::show_category(ui, "takeoff-category", t!("prop-category"), &mut filters.category, |c| {
                 Category::MODEL.contains(&c) && !matches!(c, Category::Topography | Category::Niche)
             });
-            ui.checkbox(&mut breakdown, t!("review-category-breakdown"));
+            ui.horizontal_wrapped(|ui| {
+                ui.checkbox(&mut show_estimate, t!("takeoff-estimate"));
+                ui.add_enabled_ui(!show_estimate, |ui| ui.checkbox(&mut breakdown, t!("review-category-breakdown")));
+            });
             ui.separator();
-            rows = report_rows(out, breakdown);
-            body(ui, &rows, breakdown, filters.use_view);
+            if let Some(Err(error)) = result {
+                ui.colored_label(theme::PALETTE.danger, error);
+            } else {
+                if let Some(estimate) = out.and_then(|out| out.get("estimate")) {
+                    estimate_summary(ui, estimate);
+                }
+                body(ui, &titles, &rows, show_breakdown, filters.use_view);
+            }
         },
         |f| {
             f.primary(t!("action-close"));
@@ -53,12 +70,15 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     );
     let copied = response.clicked.is_some() && response.clicked == copy;
     if copied {
-        ctx.copy_text(table_text(&rows, breakdown));
+        ctx.copy_text(table_text(&titles, &rows));
     }
     state.dialogs.takeoff_breakdown = breakdown;
-    if filters != state.dialogs.takeoff_filters {
+    if filters != state.dialogs.takeoff_filters || show_estimate != estimate {
         state.dialogs.takeoff_filters = filters;
+        state.dialogs.takeoff_estimate = show_estimate;
         state.dialogs.takeoff_result = None;
+        ctx.request_repaint();
+    } else if breakdown != show_breakdown && !estimate {
         ctx.request_repaint();
     }
     if (response.clicked.is_some() && !copied) || response.dismissed {
@@ -68,7 +88,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
 }
 
 /// Material, optional category, count and volume of each row, as shown.
-fn report_rows(out: Option<&Value>, breakdown: bool) -> Vec<Vec<String>> {
+fn report_rows(out: Option<&Value>, breakdown: bool, estimate: bool) -> Vec<Vec<String>> {
     let list = out.and_then(|o| o["materials"].as_array()).map(Vec::as_slice).unwrap_or_default();
     let mut rows = Vec::new();
     for m in list {
@@ -86,40 +106,63 @@ fn report_rows(out: Option<&Value>, breakdown: bool) -> Vec<Vec<String>> {
                 }
             }
         } else {
-            rows.push(vec![
-                name,
-                m["elements"].to_string(),
-                cc_views::format::volume(m["volume"].as_f64().unwrap_or_default()),
-            ]);
+            let volume = m["volume"].as_f64().unwrap_or_default();
+            let mut row = vec![name, m["elements"].to_string()];
+            if estimate {
+                row.push(cc_views::format::number(volume, 3));
+                row.push(optional_amount(&m["cost_per_cubic_meter"], 6));
+                row.push(optional_amount(&m["estimated_cost"], 2));
+            } else {
+                row.push(cc_views::format::volume(volume));
+            }
+            rows.push(row);
         }
     }
     rows
 }
 
-fn header(breakdown: bool) -> Vec<String> {
+fn optional_amount(value: &Value, decimals: usize) -> String {
+    value.as_f64().map_or_else(|| "—".to_string(), |value| cc_views::format::number(value, decimals))
+}
+
+fn header(breakdown: bool, estimate: bool) -> Vec<String> {
     let mut titles = vec![t!("takeoff-material")];
     if breakdown {
         titles.push(t!("prop-category"));
     }
-    titles.extend([t!("takeoff-elements"), t!("takeoff-volume")]);
+    titles.push(t!("takeoff-elements"));
+    if estimate {
+        titles.extend([t!("takeoff-volume-m3"), t!("material-cost-per-volume"), t!("cost-line-total")]);
+    } else {
+        titles.push(t!("takeoff-volume"));
+    }
     titles
 }
 
 /// The table as tab-separated lines, which spreadsheets paste into cells.
-fn table_text(rows: &[Vec<String>], breakdown: bool) -> String {
-    std::iter::once(&header(breakdown))
-        .chain(rows)
+fn table_text(titles: &[String], rows: &[Vec<String>]) -> String {
+    std::iter::once(titles)
+        .chain(rows.iter().map(Vec::as_slice))
         .map(|r| r.iter().map(|cell| review_filters::clipboard_cell(cell)).collect::<Vec<_>>().join("\t"))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-fn body(ui: &mut Ui, rows: &[Vec<String>], breakdown: bool, scoped_view: bool) {
+fn estimate_summary(ui: &mut Ui, estimate: &Value) {
+    let subtotal = cc_views::format::money(estimate["priced_subtotal"].as_f64().unwrap_or_default());
+    let count = estimate["unpriced_materials"].as_u64().unwrap_or_default();
+    let volume = cc_views::format::number(estimate["unpriced_volume"].as_f64().unwrap_or_default(), 3);
+    ui.horizontal_wrapped(|ui| {
+        ui.strong(t!("cost-priced-total", "value" => subtotal));
+        ui.label(theme::muted(t!("takeoff-unpriced", "count" => count, "volume" => volume)));
+    });
+}
+
+fn body(ui: &mut Ui, titles: &[String], rows: &[Vec<String>], breakdown: bool, scoped_view: bool) {
     if rows.is_empty() {
         ui.label(t!("takeoff-none"));
     } else {
         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-            let titles = header(breakdown);
             egui::Grid::new("takeoff-grid").striped(true).num_columns(titles.len()).spacing([18.0, 6.0]).show(
                 ui,
                 |ui| {

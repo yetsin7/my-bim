@@ -8113,6 +8113,14 @@ fn the_material_takeoff_lists_and_copies_the_materials() {
     harness.get_by_label(&t!("takeoff-copy")).click();
     harness.run();
     assert!(harness.state().dialogs.takeoff, "copying keeps the window open");
+    harness.get_by_label(&t!("takeoff-estimate")).click();
+    harness.run();
+    assert!(harness.state().dialogs.takeoff_estimate);
+    assert!(harness.query_by_label(&t!("material-cost-per-volume")).is_some());
+    assert!(harness.query_by_label(&t!("cost-line-total")).is_some());
+    harness.get_by_label(&t!("takeoff-estimate")).click();
+    harness.run();
+    assert!(harness.state().dialogs.takeoff_breakdown);
     harness.key_press(egui::Key::Escape);
     harness.run();
     assert!(!harness.state().dialogs.takeoff);

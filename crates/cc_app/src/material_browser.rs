@@ -427,6 +427,21 @@ fn identity(ui: &mut Ui, state: &mut AppState, m: &Material) {
         ui.label(theme::muted(t!("info-cost")));
         optional_value(ui, state, m, "cost", m.identity.cost, "", |m, v| m.identity.cost = v);
         ui.end_row();
+        ui.label(theme::muted(t!("material-cost-per-volume")));
+        ui.horizontal(|ui| {
+            let mut enabled = m.identity.cost_per_cubic_meter.is_some();
+            let mut price = m.identity.cost_per_cubic_meter.unwrap_or(0.0);
+            let toggled = ui.checkbox(&mut enabled, t!("cost-enabled")).changed();
+            let value = ui.add_enabled(enabled, DragValue::new(&mut price).range(0.0..=f64::MAX).max_decimals(6));
+            if toggled || value.changed() {
+                update(state, &m.name, "cost-per-m3", |m| m.identity.cost_per_cubic_meter = enabled.then_some(price));
+            }
+            done(state, &value);
+            if toggled {
+                state.session.doc.break_merge();
+            }
+        });
+        ui.end_row();
         text_row(ui, state, m, t!("info-url"), "url", |m| &m.identity.url, |m, v| m.identity.url = v);
     });
     heading(ui, t!("mat-annotation"));
