@@ -4222,3 +4222,22 @@ family-dependency-line = 参照线
 family-dependency-opening = 墙体洞口
 family-dependency-mesh = 网格尺寸
 family-dependency-sheet-piece = 二维构件
+
+# Canvas workspace and costs
+action-compact-ribbon = 紧凑功能区
+action-standard-ribbon = 带标签的功能区
+action-canvas-focus = 专注绘图
+action-exit-canvas-focus = 退出专注绘图
+cmd-desc-toggle-compact-ribbon = 在紧凑的图标行和带标签的功能区之间切换。
+cmd-desc-canvas-focus = 隐藏面板和工具组以扩大绘图区域。
+dlg-cost-estimate = 按类型估算成本
+cmd-desc-cost-estimate = 根据实例数量和每种类型的单价计算估算成本。
+cost-basis = 每个实例的单价来自类型属性。
+cost-priced-total = 已定价小计 { $value }
+cost-unpriced = 未定价实例 { $count }
+cost-quantity = 数量
+cost-unit = 单价
+cost-line-total = 金额
+cost-no-elements = 此范围内没有图元。
+cost-out-of-range = 价格或金额超出估算范围。
+cost-enabled = 已定价

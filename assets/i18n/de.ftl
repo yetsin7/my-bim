@@ -4222,3 +4222,22 @@ family-dependency-line = Referenzlinie
 family-dependency-opening = Wandöffnung
 family-dependency-mesh = Netzmaße
 family-dependency-sheet-piece = 2D-Teil
+
+# Canvas workspace and costs
+action-compact-ribbon = Kompaktes Menüband
+action-standard-ribbon = Menüband mit Beschriftung
+action-canvas-focus = Zeichenfokus
+action-exit-canvas-focus = Zeichenfokus beenden
+cmd-desc-toggle-compact-ribbon = Zwischen kompakter Symbolzeile und beschriftetem Menüband wechseln.
+cmd-desc-canvas-focus = Durch Ausblenden der Bedienfelder und Werkzeuggruppen mehr Platz für die Zeichnung schaffen.
+dlg-cost-estimate = Kostenschätzung nach Typ
+cmd-desc-cost-estimate = Die Kosten aus der Anzahl und dem Einheitspreis jedes Typs berechnen.
+cost-basis = Stückpreise stammen aus den Typ-Eigenschaften.
+cost-priced-total = Bewertete Zwischensumme { $value }
+cost-unpriced = Exemplare ohne Preis { $count }
+cost-quantity = Menge
+cost-unit = Einheitspreis
+cost-line-total = Betrag
+cost-no-elements = Dieser Bereich enthält keine Elemente.
+cost-out-of-range = Ein Preis oder Betrag überschreitet den zulässigen Bereich.
+cost-enabled = Mit Preis

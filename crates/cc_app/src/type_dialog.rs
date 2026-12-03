@@ -591,13 +591,23 @@ fn identity(ui: &mut Ui, state: &mut AppState, tid: ElementTypeId, info: &TypeIn
         finish(state, &r);
     }
     let mut cost = info.cost.unwrap_or(0.0);
-    let r = row(ui, &t!("info-cost"), |ui| {
-        ui.add(DragValue::new(&mut cost).speed(1.0).range(0.0..=f64::MAX).fixed_decimals(2))
+    let mut priced = info.cost.is_some();
+    let (value, toggled) = row(ui, &t!("info-cost"), |ui| {
+        ui.horizontal(|ui| {
+            let checkbox = ui.checkbox(&mut priced, t!("cost-enabled"));
+            let value =
+                ui.add_enabled(priced, DragValue::new(&mut cost).speed(1.0).range(0.0..=f64::MAX).fixed_decimals(2));
+            (value, checkbox.changed())
+        })
+        .inner
     });
-    if r.changed() {
-        update(state, tid, "cost", |t| t.info.cost = Some(cost));
+    if value.changed() || toggled {
+        update(state, tid, "cost", |t| t.info.cost = priced.then_some(cost));
     }
-    finish(state, &r);
+    finish(state, &value);
+    if toggled {
+        state.session.doc.break_merge();
+    }
 }
 
 /// Layers table: function, material and thickness, with reorder and removal;

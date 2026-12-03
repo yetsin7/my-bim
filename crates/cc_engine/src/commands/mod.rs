@@ -20,6 +20,7 @@ pub mod component_family;
 pub mod component_piece;
 pub mod component_script;
 pub mod connection;
+pub mod cost_estimate;
 pub mod create;
 pub mod curtain;
 pub mod design_options;

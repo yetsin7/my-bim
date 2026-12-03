@@ -224,6 +224,7 @@ registry![
         query::ScheduleTable,
         interference::InterferenceCheck,
         takeoff::MaterialTakeoff,
+        cost_estimate::ModelCostEstimate,
     ],
     "Creating elements" => [
         architectural_types::WallTypeCreate,

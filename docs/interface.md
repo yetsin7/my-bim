@@ -92,6 +92,7 @@ The engine's file commands (`project_open`, `project_save`, `ifc_import`, `ifc_e
 |---|---|
 | Ctrl+Shift+P | Command palette |
 | Ctrl+F1 | Collapse / expand the ribbon |
+| Ctrl+Shift+F1 | Toggle canvas focus |
 | Ctrl+, | Preferences |
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W | New / Open / Save / Save as / Close project |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
@@ -769,3 +770,25 @@ In **Materials → Guanacaste 3D**, add the catalog or choose **Import material
 package** and select a `.g3dm` with its albedo image beside the manifest or
 in a subfolder. Imported materials can be assigned like other project
 materials. Embedded color textures are saved inside the project.
+
+## Canvas workspace
+
+The compact ribbon uses a short row of icon buttons. Hover a button to see
+its name and shortcut. Use the ribbon style control in the quick-access bar
+to show labels, or the chevron beside the tabs to collapse the tool groups.
+A tab in the collapsed ribbon opens its tools over the drawing.
+
+Choose **Focus Canvas** or press **Ctrl+Shift+F1** (**⌘+Shift+F1** on macOS)
+to hide the Project Browser, Properties and auxiliary editors while you
+draw. The current tool's options and the sketch or family editor's actions
+remain available. **Exit Canvas Focus** brings the panels back in their
+previous positions.
+
+## Cost estimate by type
+
+On **Manage**, open **Cost Estimate by Type**. The report multiplies the
+quantity of each type by its unit cost from **Type Properties**. Filter by
+category, level or the current model view. Select a row and use **Edit Type**
+to enter a price. Enable **Has a price** to record a price, including zero.
+The subtotal includes priced rows, and the report shows a separate count
+of unpriced instances. Copy the table to a spreadsheet from the same window.

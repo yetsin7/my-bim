@@ -56,6 +56,10 @@ Para dar mais espaço às vistas, recolha o ribbon até os títulos das abas. Qu
 
 Com o ribbon recolhido, um clique numa aba mostra o painel dela por cima das vistas. O painel fecha quando um comando é executado, quando você aperta Esc ou clica em outro lugar, ou quando clica de novo na mesma aba. Se o ribbon começa recolhido é definido em *Preferências → Interface*.
 
+O **ribbon compacto** mostra uma fileira baixa de botões com ícones. Passe o ponteiro sobre um ícone para ver seu nome e atalho. Alterne entre a versão compacta e a versão com legendas na barra de acesso rápido ou em *Preferências → Interface*.
+
+Ative o **Foco no desenho** com o botão na barra de acesso rápido ou com **Ctrl+Shift+F1** (**⌘+Shift+F1** no macOS). O navegador de projeto, as propriedades e os editores auxiliares dão lugar ao desenho. As opções da ferramenta ativa e as ações de edição de esboços e famílias continuam disponíveis. Saia do modo de foco para recuperar os painéis nas suas posições anteriores.
+
 ## Janelas estreitas
 
 Quando a janela é mais estreita que os grupos de uma aba, os grupos rolam de lado em vez de serem cortados. Aparecem setas nas duas pontas da fileira: clique nelas para rolar, ou use a roda do mouse. Cada seta fica acinzentada ao chegar à sua ponta.
@@ -92,6 +96,7 @@ Os comandos de arquivo do motor (`project_open`, `project_save`, `ifc_import`, `
 |---|---|
 | Ctrl+Shift+P | Paleta de comandos |
 | Ctrl+F1 | Recolher / expandir o ribbon |
+| Ctrl+Shift+F1 | Alternar o foco na área de desenho |
 | Ctrl+, | Preferências |
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W | Novo / Abrir / Salvar / Salvar como / Fechar projeto |
 | Ctrl+Z / Ctrl+Y | Desfazer / Refazer |
@@ -480,6 +485,10 @@ O grupo *Instalações → Telecomunicações* insere racks e tomadas de dados. 
 - As ferramentas de desenho fazem snap nas extremidades e vértices, pontos médios, centros de arcos e círculos (um marcador de círculo) e em pontos das linhas dele.
 - **Portas e janelas** se alinham a ele nas plantas, mesmo onde uma parede cobre suas linhas: o centro da abertura, ou qualquer das suas bordas, faz snap numa linha do desenho (ou da sobreposição da planta) que cruza a parede, como o eixo de uma janela ou um batente, e em pontos ao alcance, como a ponta de um eixo desenhado fora da parede; um quadrado marca o ponto e uma linha tracejada a parte da abertura sobre ele. A abertura continua na parede com o cursor um pouco fora dela. Ao inserir, cotas temporárias vão do centro da abertura às duas extremidades da parede; digite uma distância para pôr o centro a essa distância do início da parede, ou tecle Tab e digite a partir do fim, e tecle Enter (ou clique). Backspace corrige o valor e Esc o descarta. As ferramentas de janela e de nicho têm um campo *Peitoril* na barra de opções: ele mostra o peitoril do tipo, e um valor digitado ou arrastado ali é o peitoril das próximas janelas ou nichos inseridos, até que se escolha outro tipo ou outra ferramenta (portas não têm).
 - **Modificar → Explodir** (também o botão *Explodir* nas propriedades dele) transforma o desenho importado selecionado em elementos nativos da sua vista, num passo de desfazer: linhas, polilinhas, arcos e círculos viram linhas de detalhe (uma por segmento; elipses e splines saem como seus segmentos), preenchimentos viram regiões preenchidas de um tipo sólido da sua cor e textos viram notas de texto de um tipo do seu tamanho no papel. Cada camada vira um estilo de linha com o seu nome e cor (*Anotar → Estilos de linha*), reaproveitado quando já existe um com esse nome; camadas ocultas ficam de fora, e o resultado fica onde o desenho estava (unidades, escala, rotação, espelhamento). Imagens continuam como desenho importado; o modo de cor e o meio-tom não são levados. O que foi criado fica selecionado. Um desenho que geraria mais de 100.000 elementos é recusado: oculte camadas antes.
+
+## Orçamento por tipo
+
+Em **Gerenciar**, abra **Orçamento por tipo**. O relatório multiplica a quantidade de exemplares de cada tipo pelo preço unitário nas **Propriedades de tipo**. Filtre por categoria, nível ou vista atual do modelo. Selecione uma linha e use **Editar tipo** para preencher o valor. Ative **Com preço** para registrar um valor, inclusive zero. O subtotal inclui os tipos com preço, e o relatório indica quantos exemplares estão sem preço. Copie a tabela para uma planilha na mesma janela.
 
 ## Fases de construção
 

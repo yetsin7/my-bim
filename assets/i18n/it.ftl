@@ -4222,3 +4222,22 @@ family-dependency-line = Linea di riferimento
 family-dependency-opening = Apertura nel muro
 family-dependency-mesh = Misure della mesh
 family-dependency-sheet-piece = Pezzo 2D
+
+# Canvas workspace and costs
+action-compact-ribbon = Barra compatta
+action-standard-ribbon = Barra con etichette
+action-canvas-focus = Concentrazione sul disegno
+action-exit-canvas-focus = Esci dalla concentrazione
+cmd-desc-toggle-compact-ribbon = Passa dalla riga compatta di icone alla barra con etichette.
+cmd-desc-canvas-focus = Ingrandisci il disegno nascondendo pannelli e gruppi di strumenti.
+dlg-cost-estimate = Preventivo per tipo
+cmd-desc-cost-estimate = Calcola un preventivo dalle quantità e dal prezzo unitario di ogni tipo.
+cost-basis = Il prezzo per istanza viene dalle proprietà del tipo.
+cost-priced-total = Subtotale con prezzi { $value }
+cost-unpriced = Istanze senza prezzo { $count }
+cost-quantity = Quantità
+cost-unit = Prezzo unitario
+cost-line-total = Importo
+cost-no-elements = Nessun elemento nell’ambito selezionato.
+cost-out-of-range = Un prezzo o un importo supera l’intervallo del preventivo.
+cost-enabled = Con prezzo

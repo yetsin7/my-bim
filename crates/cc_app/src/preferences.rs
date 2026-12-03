@@ -30,6 +30,7 @@ const LIBRARY_KEY: &str = "component_library_folders";
 const THEME_KEY: &str = "theme";
 /// eframe storage key of the start-collapsed ribbon preference ("1" when collapsed).
 const RIBBON_KEY: &str = "ribbon_collapsed";
+const COMPACT_RIBBON_KEY: &str = "ribbon_compact";
 /// eframe storage key of the automatic update check preference ("0" when off).
 const UPDATE_AUTO_KEY: &str = "update_check_auto";
 /// eframe storage key of the time of the last update check (seconds since the Unix epoch).
@@ -115,6 +116,8 @@ pub struct Preferences {
     pub font_size: u32,
     /// The ribbon starts collapsed (only its tabs shown).
     pub ribbon_collapsed: bool,
+    /// A single row of compact buttons to leave more height for the drawing.
+    pub ribbon_compact: bool,
     /// Tooltips of commands show what they do and the engine command, not only the name.
     pub detailed_tooltips: bool,
     /// A left drag in 3D views draws a selection box (Shift+drag orbits);
@@ -175,6 +178,7 @@ impl Default for Preferences {
             ui_scale: 100,
             font_size: 100,
             ribbon_collapsed: false,
+            ribbon_compact: true,
             detailed_tooltips: true,
             select_drag_3d: false,
             trackpad_pans: true,
@@ -281,6 +285,7 @@ impl Preferences {
                 .map_or_else(|| scale_of_zoom(zoom), |v| clamp_scale(v.min(u32::MAX as u64) as u32)),
             font_size: number(FONT_SIZE_KEY).map_or(d.font_size, |v| clamp_font(v.min(u32::MAX as u64) as u32)),
             ribbon_collapsed: on(RIBBON_KEY, d.ribbon_collapsed),
+            ribbon_compact: on(COMPACT_RIBBON_KEY, d.ribbon_compact),
             detailed_tooltips: on(TOOLTIPS_KEY, d.detailed_tooltips),
             select_drag_3d: on(SELECT_3D_KEY, d.select_drag_3d),
             trackpad_pans: on(TRACKPAD_KEY, d.trackpad_pans),
@@ -316,6 +321,7 @@ impl Preferences {
         set(UI_SCALE_KEY, self.ui_scale.to_string());
         set(FONT_SIZE_KEY, self.font_size.to_string());
         set(RIBBON_KEY, flag(self.ribbon_collapsed));
+        set(COMPACT_RIBBON_KEY, flag(self.ribbon_compact));
         set(TOOLTIPS_KEY, flag(self.detailed_tooltips));
         set(SELECT_3D_KEY, flag(self.select_drag_3d));
         set(TRACKPAD_KEY, flag(self.trackpad_pans));
@@ -580,6 +586,7 @@ fn restore_page(state: &mut AppState, section: Section) {
             p.ui_scale = d.ui_scale;
             p.font_size = d.font_size;
             p.ribbon_collapsed = d.ribbon_collapsed;
+            p.ribbon_compact = d.ribbon_compact;
             p.detailed_tooltips = d.detailed_tooltips;
             p.select_drag_3d = d.select_drag_3d;
             state.ribbon_collapsed = d.ribbon_collapsed;
@@ -802,6 +809,7 @@ fn interface(ui: &mut Ui, state: &mut AppState) {
         combo(ui, "font", &mut state.prefs.font_size, options, name);
     });
     group(ui, t!("pref-group-ribbon"), false);
+    check_row(ui, &t!("action-compact-ribbon"), &mut state.prefs.ribbon_compact, None);
     let before = state.prefs.ribbon_collapsed;
     check_row(ui, &t!("pref-ribbon-collapsed"), &mut state.prefs.ribbon_collapsed, None);
     if state.prefs.ribbon_collapsed != before {
@@ -1158,6 +1166,7 @@ mod tests {
             ui_scale: 150,
             font_size: 115,
             ribbon_collapsed: true,
+            ribbon_compact: false,
             detailed_tooltips: false,
             select_drag_3d: true,
             trackpad_pans: false,

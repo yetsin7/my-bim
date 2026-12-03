@@ -90,6 +90,7 @@ pub struct Dialogs {
     pub takeoff_result: Option<(u64, Option<ViewId>, serde_json::Value)>,
     pub takeoff_filters: crate::review_filters::Filters,
     pub takeoff_breakdown: bool,
+    pub cost_estimate: Option<crate::cost_ui::CostDialog>,
     pub lps_class: cc_core::LpsClass,
     pub lps_result: Option<(cc_core::LpsClass, u64, serde_json::Value)>,
     /// The structured cabling per rack, with its last result (document revision, `cabling_list` output).
@@ -228,6 +229,8 @@ pub struct AppState {
     /// The ribbon shows only its tabs; clicking one shows its panel over the views (`ribbon_peek`).
     pub ribbon_collapsed: bool,
     pub ribbon_peek: bool,
+    /// Temporary workspace layout with the drawing given priority.
+    pub canvas_focus: bool,
     /// The open command palette.
     pub palette: Option<crate::palette::Palette>,
     /// Browser inline rename in progress.
@@ -376,6 +379,7 @@ impl AppState {
             ribbon_tab: RibbonTab::default(),
             ribbon_collapsed: false,
             ribbon_peek: false,
+            canvas_focus: false,
             palette: None,
             rename: None,
             sheet_selection: None,
@@ -467,6 +471,7 @@ impl AppState {
         let extension = self.session.set_extension(None);
         let prefs = std::mem::take(&mut self.prefs);
         let ribbon_collapsed = self.ribbon_collapsed;
+        let canvas_focus = self.canvas_focus;
         let jobs = std::mem::take(&mut self.thumbnail_jobs);
         let requested = std::mem::take(&mut self.requested_samples);
         // The macro editor keeps its text; the run was on the old document.
@@ -483,6 +488,7 @@ impl AppState {
         }
         self.prefs = prefs;
         self.ribbon_collapsed = ribbon_collapsed;
+        self.canvas_focus = canvas_focus;
         self.thumbnail_jobs = jobs;
         self.requested_samples = requested;
         self.macro_editor = macro_editor;

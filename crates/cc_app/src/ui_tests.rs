@@ -14,6 +14,7 @@ fn sample_state() -> AppState {
     let mut state = AppState::new(cc_core::Document::new(project));
     state.project_open = true;
     state.show_home = false;
+    state.prefs.ribbon_compact = false;
     state
 }
 
@@ -8341,4 +8342,61 @@ fn family_dependencies_can_be_followed_and_parameters_filtered() {
     assert!(harness.query_by_role_and_label(Role::SpinButton, "Width").is_none());
     assert!(harness.query_by_label("Depth").is_some());
     assert_eq!(harness.state().session.doc.undo_depth(), depth);
+}
+
+#[test]
+fn compact_ribbon_and_canvas_focus_make_room_for_the_drawing() {
+    let mut harness = themed_harness(sample_state(), egui::vec2(1230.0, 850.0), egui::Theme::Light, |ui, state| {
+        crate::app::shortcuts(ui.ctx(), state);
+        crate::app::workspace_panels(ui, state);
+        let drawing = egui::CentralPanel::default().show(ui, |ui| {
+            ui.label("Canvas");
+        });
+        let size = drawing.response.rect.size();
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("drawing-size-test"), size));
+    });
+    let size = |h: &Harness<'_, AppState>| {
+        h.ctx.data(|d| d.get_temp::<egui::Vec2>(egui::Id::new("drawing-size-test")).unwrap())
+    };
+    let standard = size(&harness);
+    harness.get_by_role_and_label(Role::Button, &t!("action-compact-ribbon")).click();
+    harness.run();
+    let compact = size(&harness);
+    assert!(compact.y > standard.y + 30.0, "{standard:?} to {compact:?}");
+    assert!(harness.state().prefs.ribbon_compact);
+
+    harness.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::F1);
+    harness.run();
+    assert!(harness.state().canvas_focus);
+    let focused = size(&harness);
+    assert!(focused.x > compact.x + 100.0 && focused.y > compact.y + 30.0, "{compact:?} to {focused:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("action-exit-canvas-focus")).click();
+    harness.run();
+    assert!(!harness.state().canvas_focus);
+    assert_eq!(size(&harness), compact);
+}
+
+#[test]
+fn cost_estimate_opens_by_type_and_can_edit_its_price() {
+    use cc_core::Category;
+    use serde_json::json;
+    let mut state = sample_state();
+    let ty = state.project().elements_of(Category::Wall).next().unwrap().type_id;
+    state.session.execute("type_set", json!({"type":ty.0,"name":"Wall to price","info":{"cost":10.15}})).unwrap();
+    state.dialogs.cost_estimate = Some(Default::default());
+    let mut harness = app_harness(state);
+    harness.get_by_role_and_label(Role::Button, "Wall to price").click_accesskit();
+    harness.run();
+    let edit_label = t!("props-edit-type");
+    let edit = harness.get_by_role_and_label(Role::Button, &edit_label);
+    assert!(!edit.accesskit_node().is_disabled());
+    edit.click();
+    harness.run();
+    assert_eq!(harness.state().dialogs.type_editor, Some(ty));
+    assert!(harness.state().dialogs.cost_estimate.is_some());
+    harness.get_by_role_and_label(Role::CheckBox, &t!("cost-enabled")).click_accesskit();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+    assert_eq!(harness.state().project().element_type(ty).unwrap().info.cost, None);
 }

@@ -281,7 +281,12 @@ pub(crate) fn shortcuts(ctx: &egui::Context, state: &mut AppState) {
     if ctx.input_mut(|i| cmd(i, Key::Comma)) {
         crate::commands::run(state, ctx, crate::commands::UiCommand::Preferences);
     }
-    if ctx.input_mut(|i| cmd(i, Key::F1)) {
+    if ctx.input_mut(|i| cmd_shift(i, Key::F1)) {
+        let command = crate::commands::UiCommand::FocusCanvas;
+        if command.unavailable(state).is_none() {
+            crate::commands::run(state, ctx, command);
+        }
+    } else if ctx.input_mut(|i| cmd(i, Key::F1)) {
         crate::commands::run(state, ctx, crate::commands::UiCommand::ToggleRibbon);
     }
     if new {
@@ -459,6 +464,68 @@ impl ConstructApp {
     }
 }
 
+/// Lay out the tools around the drawing before the central panel takes the remaining space.
+pub(crate) fn workspace_panels(ui: &mut egui::Ui, state: &mut AppState) {
+    let bar = |fill, y| egui::Frame::new().fill(fill).inner_margin(egui::Margin::symmetric(10, y));
+    let env = state.component_env.is_some();
+    let compact = state.canvas_focus || state.prefs.ribbon_compact;
+    egui::Panel::top("ribbon")
+        .frame(bar(PALETTE.panel, if compact { 3 } else { 6 }).stroke(egui::Stroke::new(1.0, PALETTE.border)))
+        .show(ui, |ui| ribbon::workspace_ribbon(ui, state));
+    if !state.canvas_focus || env || state.sketch.is_some() || !matches!(state.tool, crate::tools::Tool::Select) {
+        egui::Panel::top("options")
+            .frame(bar(PALETTE.surface, if compact { 2 } else { 5 }).stroke(egui::Stroke::new(1.0, PALETTE.border)))
+            .show(ui, |ui| {
+                if env && state.sketch.is_some() {
+                    ui.horizontal(|ui| crate::sketch_mode::options(ui, state));
+                } else if env {
+                    crate::component_env::options(ui, state);
+                } else {
+                    ribbon::options_bar(ui, state);
+                }
+            });
+    }
+    egui::Panel::bottom("status")
+        .frame(bar(PALETTE.surface, 3).stroke(egui::Stroke::new(1.0, PALETTE.border)))
+        .show(ui, |ui| ribbon::status_bar(ui, state));
+    // The Project Browser and Properties, docked where the user put them.
+    if !state.canvas_focus {
+        crate::side_panels::show(ui, state);
+    }
+    // The visual programming editor, under the views.
+    if state.graph.open && !env && !state.canvas_focus {
+        egui::Panel::bottom("graph")
+            .frame(
+                egui::Frame::new()
+                    .fill(PALETTE.panel)
+                    .stroke(egui::Stroke::new(1.0, PALETTE.border))
+                    .inner_margin(egui::Margin::same(6)),
+            )
+            .resizable(true)
+            .default_size(360.0)
+            .size_range(160.0..=900.0)
+            .show(ui, |ui| crate::graph_ui::show(ui, state));
+    } else {
+        state.graph.hovered = false;
+    }
+    // The macro editor, in the same place (never with the graph editor).
+    if state.macro_editor.open && !env && !state.canvas_focus {
+        egui::Panel::bottom("macro-editor")
+            .frame(
+                egui::Frame::new()
+                    .fill(PALETTE.panel)
+                    .stroke(egui::Stroke::new(1.0, PALETTE.border))
+                    .inner_margin(egui::Margin::same(6)),
+            )
+            .resizable(true)
+            .default_size(320.0)
+            .size_range(160.0..=900.0)
+            .show(ui, |ui| crate::macro_ui::show(ui, state));
+    } else {
+        state.macro_editor.hovered = false;
+    }
+}
+
 impl eframe::App for ConstructApp {
     /// While a segment is drawn, Tab switches the typed field (length or
     /// angle) instead of moving keyboard focus between widgets. Over a 2D
@@ -569,70 +636,7 @@ impl ConstructApp {
             self.end_frame(&ctx);
             return;
         }
-        let state = &mut self.state;
-        let bar = |fill, y| egui::Frame::new().fill(fill).inner_margin(egui::Margin::symmetric(10, y));
-        let env = state.component_env.is_some();
-        egui::Panel::top("ribbon").frame(bar(PALETTE.panel, 6).stroke(egui::Stroke::new(1.0, PALETTE.border))).show(
-            ui,
-            |ui| {
-                if state.sketch.is_some() {
-                    crate::sketch_mode::ribbon(ui, state)
-                } else if env {
-                    crate::component_env::ribbon(ui, state)
-                } else {
-                    ribbon::ribbon(ui, state)
-                }
-            },
-        );
-        egui::Panel::top("options").frame(bar(PALETTE.surface, 5).stroke(egui::Stroke::new(1.0, PALETTE.border))).show(
-            ui,
-            |ui| {
-                if env && state.sketch.is_some() {
-                    ui.horizontal(|ui| crate::sketch_mode::options(ui, state));
-                } else if env {
-                    crate::component_env::options(ui, state)
-                } else {
-                    ribbon::options_bar(ui, state)
-                }
-            },
-        );
-        egui::Panel::bottom("status")
-            .frame(bar(PALETTE.surface, 3).stroke(egui::Stroke::new(1.0, PALETTE.border)))
-            .show(ui, |ui| ribbon::status_bar(ui, state));
-        // The Project Browser and Properties, docked where the user put them.
-        crate::side_panels::show(ui, state);
-        // The visual programming editor, under the views.
-        if state.graph.open && !env {
-            egui::Panel::bottom("graph")
-                .frame(
-                    egui::Frame::new()
-                        .fill(PALETTE.panel)
-                        .stroke(egui::Stroke::new(1.0, PALETTE.border))
-                        .inner_margin(egui::Margin::same(6)),
-                )
-                .resizable(true)
-                .default_size(360.0)
-                .size_range(160.0..=900.0)
-                .show(ui, |ui| crate::graph_ui::show(ui, state));
-        } else {
-            state.graph.hovered = false;
-        }
-        // The macro editor, in the same place (never with the graph editor).
-        if state.macro_editor.open && !env {
-            egui::Panel::bottom("macro-editor")
-                .frame(
-                    egui::Frame::new()
-                        .fill(PALETTE.panel)
-                        .stroke(egui::Stroke::new(1.0, PALETTE.border))
-                        .inner_margin(egui::Margin::same(6)),
-                )
-                .resizable(true)
-                .default_size(320.0)
-                .size_range(160.0..=900.0)
-                .show(ui, |ui| crate::macro_ui::show(ui, state));
-        } else {
-            state.macro_editor.hovered = false;
-        }
+        workspace_panels(ui, &mut self.state);
         let render_state = frame.wgpu_render_state();
         let central = egui::Frame::new().fill(PALETTE.app_bg).inner_margin(egui::Margin::same(4));
         egui::CentralPanel::no_frame().frame(central).show(ui, |ui| {

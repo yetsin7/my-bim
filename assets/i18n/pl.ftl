@@ -4222,3 +4222,22 @@ family-dependency-line = Linia odniesienia
 family-dependency-opening = Otwór w ścianie
 family-dependency-mesh = Wymiary siatki
 family-dependency-sheet-piece = Element 2D
+
+# Canvas workspace and costs
+action-compact-ribbon = Kompaktowa wstążka
+action-standard-ribbon = Wstążka z etykietami
+action-canvas-focus = Skupienie na rysunku
+action-exit-canvas-focus = Wyjdź z trybu skupienia
+cmd-desc-toggle-compact-ribbon = Przełącz między zwartym rzędem ikon a wstążką z etykietami.
+cmd-desc-canvas-focus = Powiększ obszar rysunku, ukrywając panele i grupy narzędzi.
+dlg-cost-estimate = Kosztorys według typu
+cmd-desc-cost-estimate = Oblicz koszt na podstawie liczby elementów i ceny jednostkowej typu.
+cost-basis = Ceny za egzemplarz pochodzą z właściwości typu.
+cost-priced-total = Suma pozycji wycenionych { $value }
+cost-unpriced = Elementy bez ceny { $count }
+cost-quantity = Ilość
+cost-unit = Cena jednostkowa
+cost-line-total = Kwota
+cost-no-elements = Brak elementów w tym zakresie.
+cost-out-of-range = Cena lub kwota przekracza zakres kosztorysu.
+cost-enabled = Ma cenę

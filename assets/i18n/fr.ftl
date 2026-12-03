@@ -4222,3 +4222,22 @@ family-dependency-line = Ligne de référence
 family-dependency-opening = Ouverture dans le mur
 family-dependency-mesh = Dimensions du maillage
 family-dependency-sheet-piece = Pièce 2D
+
+# Canvas workspace and costs
+action-compact-ribbon = Ruban compact
+action-standard-ribbon = Ruban avec libellés
+action-canvas-focus = Concentration sur le dessin
+action-exit-canvas-focus = Quitter la concentration
+cmd-desc-toggle-compact-ribbon = Alterner entre une rangée compacte d’icônes et le ruban avec libellés.
+cmd-desc-canvas-focus = Agrandir la zone de dessin en masquant les panneaux et groupes d’outils.
+dlg-cost-estimate = Estimation par type
+cmd-desc-cost-estimate = Estimer le coût à partir des quantités et du tarif unitaire de chaque type.
+cost-basis = Le prix par occurrence est défini dans les propriétés du type.
+cost-priced-total = Sous-total chiffré { $value }
+cost-unpriced = Occurrences sans prix { $count }
+cost-quantity = Quantité
+cost-unit = Prix unitaire
+cost-line-total = Montant
+cost-no-elements = Aucun élément dans ce périmètre.
+cost-out-of-range = Un prix ou un montant dépasse la plage de l’estimation.
+cost-enabled = Avec prix

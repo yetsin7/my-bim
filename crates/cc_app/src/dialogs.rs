@@ -28,6 +28,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     crate::units_dialog::show(ctx, state);
     levels(ctx, state);
     crate::material_browser::show(ctx, state);
+    crate::cost_ui::show(ctx, state);
     crate::type_dialog::show(ctx, state);
     crate::family_types::show(ctx, state);
     crate::schedule_ui::dialog(ctx, state);

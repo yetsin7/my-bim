@@ -4224,3 +4224,22 @@ family-dependency-line = ເສັ້ນອ້າງອີງ
 family-dependency-opening = ຊ່ອງເປີດໃນຝາ
 family-dependency-mesh = ຂະໜາດຕາໜ່າງ
 family-dependency-sheet-piece = ຊິ້ນສ່ວນ 2D
+
+# Canvas workspace and costs
+action-compact-ribbon = ແຖບເຄື່ອງມືກະທັດຮັດ
+action-standard-ribbon = ແຖບເຄື່ອງມືພ້ອມປ້າຍ
+action-canvas-focus = ໂໝດເນັ້ນການແຕ້ມ
+action-exit-canvas-focus = ອອກຈາກໂໝດເນັ້ນການແຕ້ມ
+cmd-desc-toggle-compact-ribbon = ສະຫຼັບລະຫວ່າງແຖວໄອຄອນກະທັດຮັດກັບແຖບພ້ອມປ້າຍ.
+cmd-desc-canvas-focus = ຂະຫຍາຍບ່ອນແຕ້ມໂດຍເຊື່ອງແຜງ ແລະ ກຸ່ມເຄື່ອງມື.
+dlg-cost-estimate = ປະເມີນລາຄາຕາມປະເພດ
+cmd-desc-cost-estimate = ປະເມີນຈາກຈຳນວນລາຍການ ແລະ ລາຄາຕໍ່ໜ່ວຍຂອງແຕ່ລະປະເພດ.
+cost-basis = ລາຄາຕໍ່ລາຍການເອົາຈາກຄຸນສົມບັດປະເພດ.
+cost-priced-total = ຍອດຍ່ອຍທີ່ມີລາຄາ { $value }
+cost-unpriced = ລາຍການບໍ່ມີລາຄາ { $count }
+cost-quantity = ຈຳນວນ
+cost-unit = ລາຄາຕໍ່ໜ່ວຍ
+cost-line-total = ມູນຄ່າ
+cost-no-elements = ບໍ່ມີລາຍການໃນຂອບເຂດນີ້.
+cost-out-of-range = ລາຄາ ຫຼື ມູນຄ່າເກີນຂອບເຂດການປະເມີນ.
+cost-enabled = ມີລາຄາ

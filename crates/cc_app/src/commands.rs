@@ -171,6 +171,7 @@ pub enum UiCommand {
     LpsCheck,
     InterferenceCheck,
     MaterialTakeoff,
+    CostEstimate,
     Cabling,
     CommunicationsPlan,
     LightningPlan,
@@ -281,6 +282,8 @@ pub enum UiCommand {
     /// Open or close the AI Integrate chat.
     AiAssistant,
     ToggleRibbon,
+    ToggleCompactRibbon,
+    FocusCanvas,
     CommandPalette,
 }
 
@@ -500,6 +503,7 @@ impl UiCommand {
             TempPermanent,
             InterferenceCheck,
             MaterialTakeoff,
+            CostEstimate,
             Phases,
             DesignOptions,
             ActiveOption,
@@ -521,6 +525,8 @@ impl UiCommand {
             PluginConsole,
             AiAssistant,
             ToggleRibbon,
+            ToggleCompactRibbon,
+            FocusCanvas,
             CommandPalette,
         ]);
         all
@@ -632,7 +638,7 @@ impl UiCommand {
             EarthRing => Icon::EarthRing,
             LpsCheck => Icon::LpsCheck,
             InterferenceCheck => Icon::Interference,
-            MaterialTakeoff => Icon::Takeoff,
+            MaterialTakeoff | CostEstimate => Icon::Takeoff,
             Cabling => Icon::Cabling,
             LightningPlan => Icon::LightningPlan,
             CommunicationsPlan => Icon::CommunicationsPlan,
@@ -724,6 +730,8 @@ impl UiCommand {
             Plugins | PluginCommands | PluginConsole => Icon::Plugin,
             AiAssistant => Icon::Assistant,
             ToggleRibbon => Icon::ChevronUp,
+            ToggleCompactRibbon => Icon::LineStyles,
+            FocusCanvas => Icon::ZoomFit,
             CommandPalette => Icon::Search,
         }
     }
@@ -864,6 +872,7 @@ impl UiCommand {
             LpsCheck => t!("dlg-lps-check"),
             InterferenceCheck => t!("dlg-interference"),
             MaterialTakeoff => t!("dlg-takeoff"),
+            CostEstimate => t!("dlg-cost-estimate"),
             Cabling => t!("dlg-cabling"),
             LightningPlan => t!("action-lightning-plan"),
             CommunicationsPlan => t!("action-communications-plan"),
@@ -971,6 +980,10 @@ impl UiCommand {
             PluginConsole => t!("action-plugin-console"),
             ToggleRibbon if state.ribbon_collapsed => t!("action-ribbon-expand"),
             ToggleRibbon => t!("action-ribbon-collapse"),
+            ToggleCompactRibbon if state.prefs.ribbon_compact => t!("action-standard-ribbon"),
+            ToggleCompactRibbon => t!("action-compact-ribbon"),
+            FocusCanvas if state.canvas_focus => t!("action-exit-canvas-focus"),
+            FocusCanvas => t!("action-canvas-focus"),
             CommandPalette => t!("action-command-palette"),
         }
     }
@@ -1106,6 +1119,7 @@ impl UiCommand {
             LpsCheck => t!("cmd-desc-lps-check"),
             InterferenceCheck => t!("cmd-desc-interference"),
             MaterialTakeoff => t!("cmd-desc-takeoff"),
+            CostEstimate => t!("cmd-desc-cost-estimate"),
             Cabling => t!("cmd-desc-cabling"),
             LightningPlan => t!("cmd-desc-lightning-plan"),
             CommunicationsPlan => t!("cmd-desc-communications-plan"),
@@ -1216,6 +1230,8 @@ impl UiCommand {
             PluginCommands => t!("cmd-desc-plugin-commands"),
             PluginConsole => t!("cmd-desc-plugin-console"),
             ToggleRibbon => t!("cmd-desc-toggle-ribbon"),
+            ToggleCompactRibbon => t!("cmd-desc-toggle-compact-ribbon"),
+            FocusCanvas => t!("cmd-desc-canvas-focus"),
             CommandPalette => t!("cmd-desc-command-palette"),
         }
     }
@@ -1330,6 +1346,7 @@ impl UiCommand {
             Demolish => "DE",
             Paint => "PA",
             ToggleRibbon => "Ctrl+F1",
+            FocusCanvas => "Ctrl+Shift+F1",
             Preferences => "Ctrl+,",
             CommandPalette => "Ctrl+Shift+P",
             _ => return None,
@@ -1399,6 +1416,7 @@ impl UiCommand {
             LpsCheck => "lps_check",
             InterferenceCheck => "interference_check",
             MaterialTakeoff => "material_takeoff",
+            CostEstimate => "model_cost_estimate",
             Cabling => "cabling_list",
             LightningPlan | CommunicationsPlan => "view_create",
             PlaceFixture | PlaceDevice => "component_place",
@@ -1843,6 +1861,8 @@ impl UiCommand {
             PluginConsole => state.plugins.console.open,
             AiAssistant => state.ai.open,
             ToggleRibbon => state.ribbon_collapsed,
+            ToggleCompactRibbon => state.prefs.ribbon_compact,
+            FocusCanvas => state.canvas_focus,
             _ => false,
         }
     }
@@ -2202,6 +2222,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         LpsCheck => state.dialogs.lps_check = true,
         InterferenceCheck => state.dialogs.interference = true,
         MaterialTakeoff => state.dialogs.takeoff = true,
+        CostEstimate => state.dialogs.cost_estimate = Some(Default::default()),
         Cabling => state.dialogs.cabling = true,
         MepSchedules => {
             actions::new_schedule(state, Category::Pipe);
@@ -2384,6 +2405,8 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         PluginConsole => crate::plugin_console::toggle(state),
         AiAssistant => crate::ai_ui::toggle(state),
         ToggleRibbon => state.ribbon_collapsed = !state.ribbon_collapsed,
+        ToggleCompactRibbon => state.prefs.ribbon_compact = !state.prefs.ribbon_compact,
+        FocusCanvas => state.canvas_focus = !state.canvas_focus,
         CommandPalette => crate::palette::toggle(state),
     }
 }

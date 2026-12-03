@@ -4223,3 +4223,22 @@ family-dependency-line = Опорна лінія
 family-dependency-opening = Проріз у стіні
 family-dependency-mesh = Розміри сітки
 family-dependency-sheet-piece = Деталь 2D
+
+# Canvas workspace and costs
+action-compact-ribbon = Компактна стрічка
+action-standard-ribbon = Стрічка з підписами
+action-canvas-focus = Режим креслення
+action-exit-canvas-focus = Вийти з режиму креслення
+cmd-desc-toggle-compact-ribbon = Перемикає компактний ряд піктограм і стрічку з підписами.
+cmd-desc-canvas-focus = Збільшує область креслення, приховуючи панелі та групи інструментів.
+dlg-cost-estimate = Кошторис за типами
+cmd-desc-cost-estimate = Обчислює кошторис за кількістю екземплярів і ціною одиниці кожного типу.
+cost-basis = Ціна за екземпляр береться з властивостей типу.
+cost-priced-total = Підсумок позицій із ціною { $value }
+cost-unpriced = Екземпляри без ціни { $count }
+cost-quantity = Кількість
+cost-unit = Ціна одиниці
+cost-line-total = Сума
+cost-no-elements = У цій області немає елементів.
+cost-out-of-range = Ціна або сума виходить за межі кошторису.
+cost-enabled = З ціною

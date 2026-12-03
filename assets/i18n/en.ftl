@@ -4221,3 +4221,22 @@ family-dependency-line = Reference line
 family-dependency-opening = Wall opening
 family-dependency-mesh = Mesh dimensions
 family-dependency-sheet-piece = 2D piece
+
+# Canvas workspace and costs
+action-compact-ribbon = Compact ribbon
+action-standard-ribbon = Ribbon with labels
+action-canvas-focus = Focus canvas
+action-exit-canvas-focus = Exit canvas focus
+cmd-desc-toggle-compact-ribbon = Switch between a compact icon row and the labeled ribbon.
+cmd-desc-canvas-focus = Give the drawing more room by hiding panels and tool groups.
+dlg-cost-estimate = Cost estimate by type
+cmd-desc-cost-estimate = Calculate an estimate from instance counts and each type’s unit price.
+cost-basis = Prices are per instance and come from type properties.
+cost-priced-total = Priced subtotal { $value }
+cost-unpriced = Unpriced instances { $count }
+cost-quantity = Quantity
+cost-unit = Unit price
+cost-line-total = Amount
+cost-no-elements = There are no elements in this scope.
+cost-out-of-range = A price or amount exceeds the estimate range.
+cost-enabled = Has a price

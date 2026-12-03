@@ -15,6 +15,15 @@ use egui::{Align, Button, DragValue, Layout, Response, RichText, Sense, Stroke, 
 
 /// Height of the large ribbon buttons.
 const BUTTON_HEIGHT: f32 = 66.0;
+const COMPACT_BUTTON_HEIGHT: f32 = 32.0;
+
+fn compact(ui: &Ui) -> bool {
+    ui.data(|d| d.get_temp(egui::Id::new("workspace-ribbon-compact"))).unwrap_or_default()
+}
+
+fn set_compact(ui: &Ui, enabled: bool) {
+    ui.data_mut(|d| d.insert_temp(egui::Id::new("workspace-ribbon-compact"), enabled));
+}
 const ICON_SIZE: f32 = 22.0;
 /// Icon size of the small stacked ribbon buttons.
 const STACK_ICON_SIZE: f32 = 20.0;
@@ -184,6 +193,9 @@ impl Glyph<'_> {
 
 /// A large ribbon button: icon above a label of up to two lines. `dropdown` adds a chevron.
 fn big_button(ui: &mut Ui, glyph: Glyph<'_>, label: &str, selected: bool, enabled: bool, dropdown: bool) -> Response {
+    if compact(ui) {
+        return tile(ui, glyph, label, enabled, selected, compact_button_size(dropdown), dropdown);
+    }
     let text_color = if enabled { PALETTE.text } else { PALETTE.text_faint };
     let font = egui::FontId::proportional(12.0);
     let galleys: Vec<_> = label_lines(ui, label, &font)
@@ -263,6 +275,12 @@ fn stacked(ui: &mut Ui, state: &AppState, family: &[UiCommand]) -> Option<UiComm
 /// `items` in columns of two or three (see [`stack_rows`]), two-row
 /// columns centered on the large buttons' height.
 fn stack_columns<T>(ui: &mut Ui, items: &[T], mut each: impl FnMut(&mut Ui, &T)) {
+    if compact(ui) {
+        for item in items {
+            each(ui, item);
+        }
+        return;
+    }
     let rows = stack_rows(items.len());
     let column_h = rows as f32 * STACK_BUTTON.y + (rows as f32 - 1.0) * 2.0;
     for chunk in items.chunks(rows) {
@@ -282,8 +300,25 @@ const STACK_BUTTON: egui::Vec2 = vec2(28.0, (BUTTON_HEIGHT - 4.0) / 3.0);
 /// A small stacked ribbon button: an icon, its label told to screen readers
 /// (and tests) and in the tooltip.
 fn small_button(ui: &mut Ui, glyph: Glyph<'_>, label: &str, enabled: bool, selected: bool) -> Response {
+    let size = if compact(ui) { compact_button_size(false) } else { STACK_BUTTON };
+    tile(ui, glyph, label, enabled, selected, size, false)
+}
+
+fn compact_button_size(dropdown: bool) -> egui::Vec2 {
+    vec2(if dropdown { 39.0 } else { 32.0 }, COMPACT_BUTTON_HEIGHT)
+}
+
+fn tile(
+    ui: &mut Ui,
+    glyph: Glyph<'_>,
+    label: &str,
+    enabled: bool,
+    selected: bool,
+    size: egui::Vec2,
+    dropdown: bool,
+) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
-    let (rect, r) = ui.allocate_exact_size(STACK_BUTTON, sense);
+    let (rect, r) = ui.allocate_exact_size(size, sense);
     let painter = ui.painter();
     let radius = theme::RADIUS as f32;
     if selected {
@@ -298,7 +333,12 @@ fn small_button(ui: &mut Ui, glyph: Glyph<'_>, label: &str, enabled: bool, selec
         (true, true) => PALETTE.accent_text,
         (true, false) => PALETTE.text,
     };
-    let icon_rect = egui::Rect::from_center_size(rect.center(), vec2(STACK_ICON_SIZE, STACK_ICON_SIZE));
+    let center = rect.center() - vec2(if dropdown { 5.0 } else { 0.0 }, 0.0);
+    let icon_rect = egui::Rect::from_center_size(center, vec2(STACK_ICON_SIZE, STACK_ICON_SIZE));
+    if dropdown {
+        let chevron = egui::Rect::from_center_size(rect.center() + vec2(10.0, 0.0), vec2(10.0, 10.0));
+        icons::paint(painter, chevron, Icon::ChevronDown, color);
+    }
     let tones = Tones { ink: color, ..Tones::of(theme::palette(ui.ctx()), glyph.badge(), enabled, selected) };
     glyph.paint(painter, icon_rect, tones);
     r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, selected, label));
@@ -325,6 +365,17 @@ pub fn env_group(ui: &mut Ui, state: &mut AppState, caption: String, commands: &
 
 /// A captioned group of ribbon buttons followed by a vertical divider.
 fn group(ui: &mut Ui, caption: String, add: impl FnOnce(&mut Ui)) {
+    if compact(ui) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            add(ui);
+        })
+        .response
+        .on_hover_text(caption);
+        let (rect, _) = ui.allocate_exact_size(vec2(8.0, COMPACT_BUTTON_HEIGHT), Sense::hover());
+        ui.painter().vline(rect.center().x, rect.y_range().shrink(4.0), Stroke::new(1.0, PALETTE.border));
+        return;
+    }
     let caption_w =
         ui.painter().layout_no_wrap(caption.clone(), egui::FontId::proportional(11.0), PALETTE.text).size().x;
     let inner = ui.vertical(|ui| {
@@ -456,7 +507,39 @@ fn command_icon(ui: &mut Ui, state: &mut AppState, command: UiCommand) {
     }
 }
 
+/// Draw the workspace bar for a project, sketch or family, including focus mode.
+pub fn workspace_ribbon(ui: &mut Ui, state: &mut AppState) {
+    set_compact(ui, state.canvas_focus || state.prefs.ribbon_compact);
+    if state.sketch.is_some() {
+        crate::sketch_mode::ribbon(ui, state);
+    } else if state.component_env.is_some() {
+        crate::component_env::ribbon(ui, state);
+    } else if state.canvas_focus {
+        ui.horizontal(|ui| {
+            for command in
+                [UiCommand::Save, UiCommand::Undo, UiCommand::Redo, UiCommand::ZoomFit, UiCommand::CommandPalette]
+            {
+                command_icon(ui, state, command);
+            }
+            ui.separator();
+            workspace_button(ui, state, UiCommand::FocusCanvas);
+        });
+    } else {
+        ribbon(ui, state);
+    }
+}
+
+fn workspace_button(ui: &mut Ui, state: &mut AppState, command: UiCommand) {
+    let why = command.unavailable(state);
+    let label = command.label(state);
+    let response = ui.add_enabled(why.is_none(), egui::Button::new(label).selected(command.selected(state)));
+    if command_tooltip(response, state, command, why).clicked() {
+        commands::run(state, ui.ctx(), command);
+    }
+}
+
 pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
+    set_compact(ui, state.prefs.ribbon_compact);
     // Measured first: rows wider than the window grow the Ui's rectangle.
     let full_width = ui.available_width();
     // Quick access toolbar at the top left, where desktop applications keep it.
@@ -491,6 +574,9 @@ pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
         ] {
             command_icon(ui, state, command);
         }
+        divider(ui);
+        command_icon(ui, state, UiCommand::ToggleCompactRibbon);
+        workspace_button(ui, state, UiCommand::FocusCanvas);
     });
     // Ribbon tab titles, each as wide as its own text (measured bold, as when
     // active, so a tab keeps its width when picked) plus some room around it.
@@ -553,7 +639,7 @@ pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
     let strip_bottom = ui.min_rect().bottom();
     ui.painter().hline(ui.max_rect().x_range(), strip_bottom + 3.0, Stroke::new(1.0, PALETTE.border));
     if !collapsed {
-        ui.add_space(8.0);
+        ui.add_space(if compact(ui) { 4.0 } else { 8.0 });
         tab_row(ui, state, full_width);
     } else if state.ribbon_peek {
         peek(ui, state, strip_bottom + 4.0);
@@ -663,7 +749,8 @@ fn tab_row(ui: &mut Ui, state: &mut AppState, available: f32) {
 /// An arrow at one end of an overflowing ribbon row.
 fn scroll_arrow(ui: &mut Ui, right: bool, enabled: bool) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
-    let (rect, response) = ui.allocate_exact_size(vec2(SCROLL_ARROW_WIDTH, BUTTON_HEIGHT + 16.0), sense);
+    let height = if compact(ui) { COMPACT_BUTTON_HEIGHT } else { BUTTON_HEIGHT + 16.0 };
+    let (rect, response) = ui.allocate_exact_size(vec2(SCROLL_ARROW_WIDTH, height), sense);
     let palette = theme::palette(ui.ctx());
     if enabled && response.hovered() {
         ui.painter().rect_filled(rect, theme::RADIUS as f32, palette.hover);
@@ -1020,7 +1107,13 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
         );
     });
     group(ui, t!("group-navigate"), |ui| command_buttons(ui, state, &[UiCommand::ZoomFit, UiCommand::ZoomSelection]));
-    group(ui, t!("group-windows"), |ui| command_button(ui, state, UiCommand::CloseInactiveViews));
+    group(ui, t!("group-windows"), |ui| {
+        command_buttons(
+            ui,
+            state,
+            &[UiCommand::CloseInactiveViews, UiCommand::ToggleCompactRibbon, UiCommand::FocusCanvas],
+        );
+    });
 }
 
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
@@ -1046,7 +1139,7 @@ fn manage_tab(ui: &mut Ui, state: &mut AppState) {
         command_button(ui, state, PluginConsole);
         command_button(ui, state, AiAssistant);
     });
-    group(ui, t!("group-check"), |ui| command_buttons(ui, state, &[InterferenceCheck, MaterialTakeoff]));
+    group(ui, t!("group-check"), |ui| command_buttons(ui, state, &[InterferenceCheck, MaterialTakeoff, CostEstimate]));
 }
 
 /// Plugin Commands: a menu of the loaded plugins' commands, by plugin;
@@ -1699,6 +1792,10 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
 
 pub fn status_bar(ui: &mut Ui, state: &mut AppState) {
     ui.horizontal(|ui| {
+        if state.sketch.is_some() || state.component_env.is_some() {
+            workspace_button(ui, state, UiCommand::FocusCanvas);
+            ui.separator();
+        }
         if let Some(c) = state.cursor {
             let coords = format!("X {:>9}  Y {:>9}", format::meters(c.x), format::meters(c.y));
             ui.label(RichText::new(coords).monospace().color(PALETTE.text_muted));

@@ -4222,3 +4222,22 @@ family-dependency-line = 参照線
 family-dependency-opening = 壁の開口部
 family-dependency-mesh = メッシュ寸法
 family-dependency-sheet-piece = 2D パーツ
+
+# Canvas workspace and costs
+action-compact-ribbon = コンパクトリボン
+action-standard-ribbon = ラベル付きリボン
+action-canvas-focus = 作図に集中
+action-exit-canvas-focus = 集中モードを終了
+cmd-desc-toggle-compact-ribbon = コンパクトなアイコン行とラベル付きリボンを切り替えます。
+cmd-desc-canvas-focus = パネルとツールグループを隠して作図領域を広げます。
+dlg-cost-estimate = タイプ別の費用見積もり
+cmd-desc-cost-estimate = 配置数とタイプごとの単価から見積もりを計算します。
+cost-basis = インスタンス単価はタイプのプロパティで設定します。
+cost-priced-total = 価格設定済み小計 { $value }
+cost-unpriced = 単価未設定のインスタンス { $count }
+cost-quantity = 数量
+cost-unit = 単価
+cost-line-total = 金額
+cost-no-elements = この範囲には要素がありません。
+cost-out-of-range = 価格または金額が見積もりの範囲を超えています。
+cost-enabled = 価格あり

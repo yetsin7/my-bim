@@ -4222,3 +4222,22 @@ family-dependency-line = Linha de referência
 family-dependency-opening = Abertura na parede
 family-dependency-mesh = Medidas da malha
 family-dependency-sheet-piece = Peça 2D
+
+# Canvas workspace and costs
+action-compact-ribbon = Faixa compacta
+action-standard-ribbon = Faixa com rótulos
+action-canvas-focus = Foco no desenho
+action-exit-canvas-focus = Sair do foco no desenho
+cmd-desc-toggle-compact-ribbon = Alterne entre ícones compactos e a faixa com rótulos.
+cmd-desc-canvas-focus = Amplie o desenho ocultando painéis e grupos de ferramentas.
+dlg-cost-estimate = Orçamento por tipo
+cmd-desc-cost-estimate = Calcule o orçamento com as quantidades e o preço unitário de cada tipo.
+cost-basis = O preço por exemplar vem das propriedades do tipo.
+cost-priced-total = Subtotal com preço { $value }
+cost-unpriced = Exemplares sem preço { $count }
+cost-quantity = Quantidade
+cost-unit = Preço unitário
+cost-line-total = Valor
+cost-no-elements = Não há elementos neste escopo.
+cost-out-of-range = Um preço ou valor excede o limite do orçamento.
+cost-enabled = Com preço
