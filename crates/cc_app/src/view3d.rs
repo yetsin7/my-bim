@@ -523,6 +523,7 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     let mut attach_pick = None;
     let mut paint_pick = None;
     let mut form_pick = None;
+    let mut edit_pick = None;
     // The modify tools that work in 3D take the clicks themselves (see `modify3d`).
     let modifying = crate::modify3d::works_in_3d(&state.tool);
     if resp.clicked()
@@ -570,7 +571,12 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
                     state.selection.insert(id);
                 }
             }
-            Some((id, _)) => state.selection = BTreeSet::from([id]),
+            Some((id, _)) => {
+                state.selection = BTreeSet::from([id]);
+                if resp.double_clicked() && state.tool == crate::tools::Tool::Select {
+                    edit_pick = Some(id);
+                }
+            }
             None if !ctrl => state.selection.clear(),
             None => {}
         }
@@ -684,6 +690,10 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     if modifying && !zooming {
         crate::modify3d::handle(ui, &resp, &painter, state, view_id, crate::modify3d::Frame::new(rect, camera_now));
     }
+    if edit_pick.is_some() {
+        crate::object_actions::edit_selected(state);
+    }
+    crate::object_actions::context_menu(&resp, ui.ctx(), state);
     if let Some((wall, point)) = opening_pick {
         let tool = state.tool.clone();
         crate::tools::place_opening_3d(state, &tool, wall, point);

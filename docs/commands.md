@@ -2078,7 +2078,7 @@ No parameters.
 
 ### `elements_turn`
 
-*edit* — Turn elements a quarter: components and columns rotate 90° about their insertion point; doors and windows flip to the other side of their wall; walls swap their exterior and interior sides as `wall_flip` does, their doors, windows and niches going with them, selected or not (the Space key on a selection), in the same undo step. Others, pinned elements and walls that cannot be flipped (`not_flipped`) are left alone.
+*edit* — Turn elements a quarter: components and columns rotate 90° about their insertion point; doors and windows cycle their facing and hand orientations; walls swap their exterior and interior sides as `wall_flip` does, their doors, windows and niches going with them, selected or not (the Space key on a selection), in the same undo step. Others, pinned elements and walls that cannot be flipped (`not_flipped`) are left alone.
 
 | Parameter | Type | | Description |
 |---|---|---|---|

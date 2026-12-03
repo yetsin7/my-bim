@@ -4,12 +4,36 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.13.2
+
+- Redraw plan flip controls as separate opposing arrows without opaque black boxes.
+- Place opening controls beside jambs with annotation clearance, stable positions and larger hit targets.
+- Add independent hand/facing actions to door and window context menus.
+
+## [0.13.1] - 2026-12-02
+
+### Added
+
+- Create Similar (CS) from the Modify ribbon, command palette and selection context menu.
+- Independent hand/facing arrow controls for selected doors and windows in plans, plus a wall orientation control.
+- Double-click model editing in plans and 3D: component, sketch or type editor as appropriate.
+- Fine window profiles in plans and exported drawings, derived from the actual frame and glazing geometry.
+
+### Changed
+
+- Product display name is Mis Planos; existing settings and project associations retain their identifiers.
+- Space cycles selected doors/windows through four orientations while preserving their host and position.
+
+### Fixed
+
+- Backport upstream AccessKit #835 to prevent the known macOS Touch Bar/KVO observer teardown exception, retaining native accessibility support.
+
 ## [Unreleased]
 
 ### Added
 
 - Material takeoff (*Manage → Check*, `material_takeoff`): the volume of each material, layered walls layer by layer, copied as a table for a spreadsheet.
-- The application is now called *Mi Plano* (window title, macOS bundle, interface texts and splash screen). The bundle identifier, the executable and the data folder keep their names.
+- The application is now called *Mis Planos* (window title, macOS bundle, interface texts and splash screen). The bundle identifier, the executable and the data folder keep their names.
 - Interference check (*Manage → Check*, `interference_check`): lists the pairs of elements whose bodies occupy the same space, filtered by category if wanted, and selects a pair from the list. Bodies that only touch do not count.
 - My BIM: the application has its own name, logo, start-up splash screen and macOS bundle, keeps its settings in its own folder and looks for updates in its own repository. It is a modified version of ConstructCraft by Francis Rebouças (GPL-3.0-or-later). UI tests cover the splash, the home and About screens and a start of the whole application.
 - Plugin API 2 (#455). Plugins written for API 1 load as before; a manifest with `api = 2` can use everything below, and the community index offers such plugins only to builds that provide it. `ccad.api` is 2.

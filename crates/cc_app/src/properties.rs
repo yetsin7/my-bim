@@ -639,6 +639,14 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
                 }
             });
             section(ui, "orientation", t!("section-orientation"), |ui| {
+                ui.horizontal(|ui| {
+                    if ui.button(t!("prop-flip-hand")).clicked() {
+                        crate::object_actions::flip_opening(state, id, true);
+                    }
+                    if ui.button(t!("prop-flip-facing")).clicked() {
+                        crate::object_actions::flip_opening(state, id, false);
+                    }
+                });
                 for (label, field, value) in
                     [(t!("prop-flip-facing"), "ff", h.flip_facing), (t!("prop-flip-hand"), "fh", h.flip_hand)]
                 {

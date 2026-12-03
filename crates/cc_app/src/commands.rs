@@ -221,6 +221,7 @@ pub enum UiCommand {
     Cut,
     ClipboardCopy,
     MatchType,
+    CreateSimilar,
     FloorPlan,
     CeilingPlan,
     New3D,
@@ -452,6 +453,7 @@ impl UiCommand {
             Cut,
             ClipboardCopy,
             MatchType,
+            CreateSimilar,
             FloorPlan,
             CeilingPlan,
             New3D,
@@ -660,6 +662,7 @@ impl UiCommand {
             Delete => Icon::Delete,
             Paste => Icon::Paste,
             Cut => Icon::Cut,
+            CreateSimilar => Icon::Copy,
             MatchType => Icon::MatchType,
             FloorPlan => Icon::FloorPlan,
             CeilingPlan => Icon::CeilingPlan,
@@ -890,6 +893,7 @@ impl UiCommand {
             Paste => t!("action-paste"),
             Cut => t!("action-cut"),
             ClipboardCopy => t!("action-copy"),
+            CreateSimilar => t!("action-create-similar"),
             MatchType => t!("tool-match-type"),
             FloorPlan => t!("view-new-floor-plan"),
             CeilingPlan => t!("view-new-ceiling-plan"),
@@ -1130,6 +1134,7 @@ impl UiCommand {
             Paste => t!("cmd-desc-paste"),
             Cut => t!("cmd-desc-cut"),
             ClipboardCopy => t!("cmd-desc-copy"),
+            CreateSimilar => t!("cmd-desc-create-similar"),
             MatchType => t!("cmd-desc-match-type"),
             FloorPlan => t!("cmd-desc-floor-plan"),
             CeilingPlan => t!("cmd-desc-ceiling-plan"),
@@ -1275,6 +1280,7 @@ impl UiCommand {
             Paste => "Ctrl+V",
             Cut => "Ctrl+X",
             ClipboardCopy => "Ctrl+C",
+            CreateSimilar => "CS",
             MatchType => "MA",
             Section => "CT",
             ZoomFit => "ZE",
@@ -1435,6 +1441,7 @@ impl UiCommand {
             Delete | Cut => "elements_delete",
             Paste => "elements_paste",
             ClipboardCopy => "elements_export",
+            CreateSimilar => "element_get",
             MatchType => "elements_set_type",
             FloorPlan | CeilingPlan | New3D | Section | Legend | DraftingView | Schedule | Sheet => "view_create",
             Callout => "callout_create",
@@ -1486,6 +1493,10 @@ impl UiCommand {
             })
         };
         match self {
+            CreateSimilar => match crate::object_actions::similar_source(state) {
+                Some(element) => Place(element.category()).unavailable(state),
+                None => Some(t!("why-select-similar")),
+            },
             AttachTop | FlipWalls if walls().next().is_none() => Some(t!("why-select-walls")),
             DetachTop if !walls().any(|w| w.attach_top.is_some()) => Some(t!("why-select-attached-walls")),
             Undo if state.sketch.as_ref().is_some_and(|s| !s.can_undo()) => Some(t!("why-nothing-undo")),
@@ -2221,6 +2232,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         ClipboardCopy => {
             crate::clipboard::copy(ctx, state);
         }
+        CreateSimilar => crate::object_actions::create_similar(state),
         MatchType => crate::clipboard::start_match_type(state),
         FloorPlan | CeilingPlan => {
             let level = state.active_level().or_else(|| state.project().levels.first().map(|l| l.id));

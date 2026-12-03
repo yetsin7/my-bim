@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Mi Plano.app around the release binary and pack it in a .dmg
+# Build Mis Planos.app around the release binary and pack it in a .dmg
 # (with a link to /Applications). macOS only: uses sips, iconutil, plutil,
 # codesign and hdiutil.
 #
@@ -15,10 +15,14 @@ out=$3
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="$work/dmg"
-app="$root/Mi Plano.app"
+app="$root/Mis Planos.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/mybim"
 chmod 755 "$app/Contents/MacOS/mybim"
+mkdir -p "$app/Contents/Resources/Licenses"
+cp LICENSE "$app/Contents/Resources/Licenses/Mis-Planos-GPL.txt"
+cp vendor/accesskit_macos/LICENSE-MIT "$app/Contents/Resources/Licenses/AccessKit-MIT.txt"
+cp vendor/accesskit_macos/LICENSE-APACHE "$app/Contents/Resources/Licenses/AccessKit-APACHE.txt"
 # The command line (and MCP server) beside the app, when it was built too.
 ccad="$(dirname "$binary")/ccad"
 if [ -x "$ccad" ]; then cp "$ccad" "$app/Contents/MacOS/ccad"; fi
@@ -49,7 +53,7 @@ mkdir -p "$(dirname "$out")"
 # size with room to spare, and try again a few times.
 size_mb=$(( $(du -sm "$root" | cut -f1) + 64 ))
 for attempt in 1 2 3; do
-    if hdiutil create -volname "Mi Plano" -srcfolder "$root" -size "${size_mb}m" -ov -format UDZO "$out"; then
+    if hdiutil create -volname "Mis Planos" -srcfolder "$root" -size "${size_mb}m" -ov -format UDZO "$out"; then
         exit 0
     fi
     echo "hdiutil create failed (attempt $attempt), retrying" >&2

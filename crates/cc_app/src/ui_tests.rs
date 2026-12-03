@@ -7844,13 +7844,13 @@ fn home_and_about_show_my_bim() {
     let home = themed_harness(sample_state(), egui::vec2(1200.0, 760.0), egui::Theme::Light, |ui, state| {
         crate::home::show(ui, state)
     });
-    assert!(home.query_by_label("Mi Plano").is_some());
+    assert!(home.query_by_label("Mis Planos").is_some());
     let mut state = sample_state();
     state.dialogs.about = true;
     let about = themed_harness(state, egui::vec2(1200.0, 760.0), egui::Theme::Light, |ui, state| {
         crate::dialogs::show(ui.ctx(), state)
     });
-    assert!(about.query_by_label("Mi Plano").is_some());
+    assert!(about.query_by_label("Mis Planos").is_some());
     assert!(about.query_by_label(&t!("about-icon-credit")).is_some());
     assert!(t!("about-icon-credit").contains("ConstructCraft"));
 }
@@ -7873,7 +7873,7 @@ fn the_application_starts_and_opens_a_sample() {
         .wgpu()
         .build_eframe(|cc| crate::app::ConstructApp::new(cc, crate::app::Args::default()).with_splash());
     harness.run_steps(16);
-    assert!(harness.query_by_label("Mi Plano").is_some(), "the home screen follows the splash");
+    assert!(harness.query_by_label("Mis Planos").is_some(), "the home screen follows the splash");
     let sample = crate::home::sample_project("casa_simples").unwrap().info.name;
     harness.get_by_label(&sample).click();
     harness.run_steps(8);
@@ -7921,4 +7921,84 @@ fn the_material_takeoff_lists_and_copies_the_materials() {
     harness.key_press(egui::Key::Escape);
     harness.run();
     assert!(!harness.state().dialogs.takeoff);
+}
+
+#[test]
+fn cs_starts_placement_of_the_selected_type() {
+    let mut state = sample_state();
+    let source = state.project().elements.values().find(|e| e.category() == cc_core::Category::Door).unwrap().clone();
+    state.selection = [source.id].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(300.0, 200.0), egui::Theme::Light, |ui, state| {
+        crate::app::shortcuts(ui.ctx(), state);
+    });
+    harness.input_mut().events.push(egui::Event::Text("cs".into()));
+    harness.run();
+    assert!(
+        matches!(harness.state().tool, crate::tools::Tool::Hosted { type_id, category: cc_core::Category::Door } if type_id == source.type_id)
+    );
+    assert_eq!(harness.state().project().element(source.id), Some(&source));
+}
+
+#[test]
+fn opening_flip_buttons_change_each_axis_on_the_canvas() {
+    let mut state = sample_state();
+    let source = state.project().elements.values().find(|e| e.category() == cc_core::Category::Door).unwrap().clone();
+    state.selection = [source.id].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(600.0, 400.0), egui::Theme::Light, |ui, state| {
+        let (response, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+        let id = *state.selection.first().unwrap();
+        let host = state.project().element(id).unwrap().as_hosted().unwrap().clone();
+        let origin = state.session.geometry().walls[&host.host].world(host.offset, 0.0);
+        let xf = crate::paint::Xf { screen: response.rect.center(), origin, scale: 80.0 };
+        crate::object_actions::flip_controls(ui, &response, &painter, state, &xf, &cc_views::Drawing2D::default());
+    });
+    let before = source.as_hosted().unwrap();
+    harness.get_by_label(&t!("action-flip-hand")).click();
+    harness.run();
+    let h = harness.state().project().element(source.id).unwrap().as_hosted().unwrap();
+    assert_eq!((h.flip_hand, h.flip_facing), (!before.flip_hand, before.flip_facing));
+    harness.get_by_label(&t!("action-flip-facing")).click();
+    harness.run();
+    let h = harness.state().project().element(source.id).unwrap().as_hosted().unwrap();
+    assert_eq!((h.flip_hand, h.flip_facing), (!before.flip_hand, !before.flip_facing));
+}
+
+#[test]
+fn double_click_on_a_wall_opens_its_editor() {
+    let mut state = AppState::new(cc_core::Document::new(cc_core::Project::from_template()));
+    state.project_open = true;
+    state.show_home = false;
+    let out = state.session.execute("wall_create", serde_json::json!({"start":[-2,0],"end":[2,0]})).unwrap();
+    let wall = cc_core::ElementId(out["id"].as_u64().unwrap());
+    let ty = state.project().element(wall).unwrap().type_id;
+    let mut harness = themed_harness(state, egui::vec2(600.0, 400.0), egui::Theme::Light, |ui, state| {
+        let (response, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+        let xf = crate::paint::Xf { screen: response.rect.center(), origin: glam::DVec2::ZERO, scale: 80.0 };
+        let view = state
+            .project()
+            .views
+            .values()
+            .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+            .unwrap()
+            .clone();
+        state.active_view = Some(view.id);
+        let drawing = state.drawing(view.id).unwrap();
+        crate::tools::handle(ui, &response, &painter, state, &view, &xf, &drawing);
+    });
+    harness.ctx.options_mut(|o| o.input_options.max_double_click_delay = 60.0);
+    let pos = egui::pos2(300.0, 200.0);
+    harness.input_mut().events.push(egui::Event::PointerMoved(pos));
+    harness.run();
+    for _ in 0..2 {
+        for pressed in [true, false] {
+            harness.input_mut().events.push(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            harness.run();
+        }
+    }
+    assert_eq!(harness.state().dialogs.type_editor, Some(ty));
 }

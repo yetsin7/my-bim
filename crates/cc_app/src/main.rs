@@ -1,4 +1,4 @@
-//! Mi Plano — open source BIM authoring, based on ConstructCraft.
+//! Mis Planos — open source BIM authoring, based on ConstructCraft.
 
 // Release builds on Windows open no console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -54,6 +54,7 @@ mod modify3d;
 mod new_component_dialog;
 mod new_project_dialog;
 mod obj_ui;
+mod object_actions;
 mod opening_place;
 mod paint;
 mod paint_cache;
@@ -130,7 +131,7 @@ fn main() -> eframe::Result<()> {
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 600.0])
-        .with_title("Mi Plano")
+        .with_title("Mis Planos")
         .with_icon(app_icon());
     // The Wayland app id / X11 class names the desktop file (packaging/linux),
     // so desktops show its icon. eframe keeps its settings under the same

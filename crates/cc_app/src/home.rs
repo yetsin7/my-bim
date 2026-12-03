@@ -47,7 +47,7 @@ fn brand(ui: &mut Ui) {
             let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             ui.painter().image(logo.id(), rect, uv, Color32::WHITE);
         }
-        ui.label(RichText::new("Mi Plano").family(theme::semibold()).size(20.0).color(PALETTE.text));
+        ui.label(RichText::new("Mis Planos").family(theme::semibold()).size(20.0).color(PALETTE.text));
     });
     ui.add_space(20.0);
 }

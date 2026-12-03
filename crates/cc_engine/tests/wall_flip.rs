@@ -414,3 +414,32 @@ fn vertical_bars_stay_at_their_stations() {
     assert_eq!(vertical_bars(&mut s, id(&w)), before);
     assert_eq!(s.project().elements, original, "flip twice is the identity");
 }
+
+#[test]
+fn opening_turn_cycles_all_four_orientations_and_undo_restores_each() {
+    for command in ["door_create", "window_create"] {
+        let mut s = Session::default();
+        let wall = id(&run(&mut s, "wall_create", json!({"start":[0,0],"end":[6,0]})));
+        let opening = id(&run(&mut s, command, json!({"wall":wall,"offset":3})));
+        let initial = hosted(&s, opening);
+        let mut states = std::collections::BTreeSet::new();
+        let depth = s.doc.undo_depth();
+        for _ in 0..4 {
+            let h = hosted(&s, opening);
+            states.insert((h.flip_hand, h.flip_facing));
+            run(&mut s, "elements_turn", json!({"ids":[opening]}));
+            let after = hosted(&s, opening);
+            assert_eq!(
+                (after.host, after.offset, after.sill_height),
+                (initial.host, initial.offset, initial.sill_height)
+            );
+        }
+        assert_eq!(states.len(), 4);
+        assert_eq!(hosted(&s, opening), initial);
+        assert_eq!(s.doc.undo_depth(), depth + 4);
+        for _ in 0..4 {
+            run(&mut s, "undo", json!({}));
+        }
+        assert_eq!(hosted(&s, opening), initial);
+    }
+}

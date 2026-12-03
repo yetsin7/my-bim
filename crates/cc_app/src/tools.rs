@@ -1453,6 +1453,15 @@ pub(crate) fn temp_measure(painter: &Painter, xf: &Xf, a: DVec2, b: DVec2) -> (P
     for q in [sa, sb] {
         painter.line_segment([q - (d + n) * 4.0, q + (d + n) * 4.0], Stroke::new(1.5, TEMP_DIM));
     }
+    let (center, size, angle) = temp_measure_layout(painter, xf, a, b);
+    dim_text(painter, center, format::length(a.distance(b)), angle, false);
+    (center, size, angle)
+}
+
+/// Shared label layout for drawing, hit testing and overlay clearance; paints nothing.
+pub(crate) fn temp_measure_layout(painter: &Painter, xf: &Xf, a: DVec2, b: DVec2) -> (Pos2, egui::Vec2, f32) {
+    let (sa, sb) = (xf.to_screen(a), xf.to_screen(b));
+    let d = (sb - sa).normalized();
     let mut angle = d.y.atan2(d.x);
     if angle.abs() > std::f32::consts::FRAC_PI_2 {
         angle -= angle.signum() * std::f32::consts::PI;
@@ -1461,7 +1470,6 @@ pub(crate) fn temp_measure(painter: &Painter, xf: &Xf, a: DVec2, b: DVec2) -> (P
     let size = painter.layout_no_wrap(text.clone(), egui::FontId::proportional(12.0), TEMP_DIM).size();
     let up = egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -(size.y / 2.0 + 3.0));
     let center = sa + (sb - sa) / 2.0 + up;
-    dim_text(painter, center, text, angle, false);
     (center, size, angle)
 }
 
@@ -4475,6 +4483,9 @@ fn select(
     drawing: &Drawing2D,
     cycling: Option<ViewId>,
 ) {
+    if movable && crate::object_actions::flip_controls(ui, resp, painter, state, xf, drawing) {
+        return;
+    }
     // Callout and section marks first: they lie over the model.
     if crate::callout_ui::select(ui, resp, painter, state, xf, drawing) {
         return;
@@ -4590,10 +4601,8 @@ fn select(
     let bend_at = |p: Pos2| {
         bends.iter().find(|(.., arc)| xf.to_screen(arc.point(arc.length() * 0.5)).distance(p) <= 7.0).copied()
     };
-    for (_, _, at, _) in &grips {
-        let r = egui::Rect::from_center_size(xf.to_screen(*at), egui::vec2(9.0, 9.0));
-        painter.rect_filled(r, 1.5, Color32::WHITE);
-        painter.rect_stroke(r, 1.5, Stroke::new(1.5, HIGHLIGHT), egui::StrokeKind::Middle);
+    for (_, _, at, other) in &grips {
+        endpoint_grip(painter, xf.to_screen(*at), xf.to_screen(*at) - xf.to_screen(*other));
     }
     for (.., arc) in &bends {
         let c = xf.to_screen(arc.point(arc.length() * 0.5));
@@ -4854,6 +4863,28 @@ fn select(
             None => {}
         }
         state.interaction.tab.cycle = None;
+        if resp.double_clicked() && !ctrl && state.tool == Tool::Select {
+            crate::object_actions::edit_selected(state);
+        }
+    }
+    // Annotation menus own the same canvas response; do not replace their popup.
+    if state.interaction.tag_menu.is_none() && state.interaction.level_menu.is_none() {
+        crate::object_actions::context_menu(resp, ui.ctx(), state);
+    }
+}
+
+/// Draw a BIM-style wall end control: a hollow diamond and an outward arrow.
+/// The white under-stroke keeps it legible over hatches without hiding the wall.
+fn endpoint_grip(painter: &Painter, at: Pos2, outward: egui::Vec2) {
+    let axis = outward.normalized();
+    let side = egui::vec2(-axis.y, axis.x);
+    let diamond = [at - axis * 6.0, at + side * 5.0, at + axis * 6.0, at - side * 5.0];
+    for (width, color) in [(4.0, Color32::WHITE), (1.5, HIGHLIGHT)] {
+        let stroke = Stroke::new(width, color);
+        painter.add(egui::Shape::closed_line(diamond.to_vec(), stroke));
+        painter.line_segment([at + axis * 7.0, at + axis * 14.0], stroke);
+        painter.line_segment([at + axis * 14.0, at + axis * 10.0 + side * 3.0], stroke);
+        painter.line_segment([at + axis * 14.0, at + axis * 10.0 - side * 3.0], stroke);
     }
 }
 

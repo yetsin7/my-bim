@@ -676,3 +676,15 @@ from the wall start, or from the end after Tab. Space changes the opening hand.
 Type creation and element placement remain separate undoable operations.
 
 The wall tool's **Constraints** button sets the base offset and the offset from a selected top level before drawing. The signed fields follow project units. The top offset is disabled for unconnected walls; use the height field for those walls. These settings affect new walls only and reset when another document is opened.
+
+## Window detail in floor plans
+
+Set the view properties **Detail Level** to **Fine** (**Nivel de detalle → Alto** in Spanish) to show the actual window frame, glazing and mullion profiles at the cut height. Lower sills and rails appear where visible. Coarse and Medium retain schematic glazing lines; overhead windows remain dashed. Custom component plan symbols take precedence. The same drawing is used on sheets and in exports.
+
+## Direct modeling shortcuts
+
+Select one placeable object and press **CS** (or choose **Create Similar** in Modify or the selection context menu) to start placing another of its type. Walls carry over their height, vertical constraints and location line; openings carry over their sill and hand. Pick a new host and placement location as usual. This does not duplicate the source geometry or copy every instance parameter.
+
+In floor plans, a selected door or window has two arrow buttons for hand and facing; a selected wall has an orientation button. **Space** cycles selected doors/windows through four orientations and reverses selected walls. Pinned objects are skipped; an opening selected with its wall follows its host once. Each change is undoable.
+
+Double-click an object in a plan or 3D view to open its existing editor: component modeling for component-based doors/windows/equipment, boundary editing for floors and other sketchable objects, and type properties for walls and other types. Type/component changes affect instances of that type; use Duplicate in the type editor when a separate type is needed. Move and resize individual instances with the existing grips and properties. Text, dimensions and view markers retain their dedicated double-click behavior.

@@ -1181,15 +1181,21 @@ fn draw_openings(
                     }
                     continue;
                 }
-                if operation == cc_core::WindowOperation::Sliding {
-                    // Two panels on their tracks, overlapping in the middle.
-                    let (mid, lap) = ((o.u0 + o.u1) * 0.5, SLIDING_LAP.min(width / 4.0));
-                    let (first, second) = if host.flip_hand { (0.02, -0.02) } else { (-0.02, 0.02) };
-                    d.polyline(&g.path(o.u0, mid + lap, first), false, LineStyle::Thin, id);
-                    d.polyline(&g.path(mid - lap, o.u1, second), false, LineStyle::Thin, id);
-                } else {
-                    for v in [-0.01, 0.01] {
-                        d.polyline(&g.path(o.u0, o.u1, v), false, LineStyle::Thin, id);
+                let detailed =
+                    !ceiling && detail == DetailLevel::Fine && draw_window_detail(d, geom, e.id, cut_z, scale);
+                // Keep the operation arcs below, but replace schematic glazing
+                // with the model's frame, glazing and mullions at fine detail.
+                if !detailed {
+                    if operation == cc_core::WindowOperation::Sliding {
+                        // Two panels on their tracks, overlapping in the middle.
+                        let (mid, lap) = ((o.u0 + o.u1) * 0.5, SLIDING_LAP.min(width / 4.0));
+                        let (first, second) = if host.flip_hand { (0.02, -0.02) } else { (-0.02, 0.02) };
+                        d.polyline(&g.path(o.u0, mid + lap, first), false, LineStyle::Thin, id);
+                        d.polyline(&g.path(mid - lap, o.u1, second), false, LineStyle::Thin, id);
+                    } else {
+                        for v in [-0.01, 0.01] {
+                            d.polyline(&g.path(o.u0, o.u1, v), false, LineStyle::Thin, id);
+                        }
                     }
                 }
                 if ceiling {
@@ -1207,6 +1213,31 @@ fn draw_openings(
             _ => {}
         }
     }
+}
+
+/// A fine-detail window uses its resolved geometry, including custom profiles,
+/// instead of two generic glazing lines. The frame above the cut is omitted;
+/// lower sills and rails hide one another through the same cover used by components.
+fn draw_window_detail(d: &mut Drawing2D, geom: &ModelGeometry, id: ElementId, cut_z: f64, scale: u32) -> bool {
+    let mut cover = PlanCover::new(cut_z).with_margin(LineStyle::Projection.pen().0 * f64::from(scale) / 1000.0);
+    let pieces: Vec<_> = geom
+        .opening_fills
+        .get(&id)
+        .into_iter()
+        .flatten()
+        .filter(|p| !p.void && !p.plan_only && p.detail.shows(DetailLevel::Fine) && p.z0 < cut_z)
+        .map(|p| {
+            let faces = cc_geom::component::faces_of(p);
+            let mut piece = mesh_piece(id, &faces, &p.smooth, (cut_z, false), Some(&mut cover));
+            if let PlanPiece::Mesh { plan, .. } = &mut piece {
+                plan.above.clear();
+            }
+            piece
+        })
+        .collect();
+    let before = d.prims.len();
+    draw_pieces(d, &pieces, cut_z, false, Some(&mut cover));
+    d.prims.len() > before
 }
 
 /// How far the panels of a sliding window overlap past the middle in plan, meters.

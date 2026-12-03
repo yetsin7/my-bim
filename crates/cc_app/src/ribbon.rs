@@ -940,7 +940,7 @@ fn clipboard_group(ui: &mut Ui, state: &mut AppState) {
             crate::clipboard::paste_aligned(state, true);
         }
     });
-    stacks(ui, state, &[&[UiCommand::Cut, UiCommand::ClipboardCopy, UiCommand::MatchType]]);
+    stacks(ui, state, &[&[UiCommand::Cut, UiCommand::ClipboardCopy, UiCommand::MatchType, UiCommand::CreateSimilar]]);
 }
 
 fn view_tab(ui: &mut Ui, state: &mut AppState) {
