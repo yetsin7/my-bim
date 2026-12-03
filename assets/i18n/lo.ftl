@@ -4253,3 +4253,4 @@ cost-line-total = ມູນຄ່າ
 cost-no-elements = ບໍ່ມີລາຍການໃນຂອບເຂດນີ້.
 cost-out-of-range = ລາຄາ ຫຼື ມູນຄ່າເກີນຂອບເຂດການປະເມີນ.
 cost-enabled = ມີລາຄາ
+cost-invalid-rate = ປ້ອນສູນ ຫຼື ຕົວເລກບວກ.

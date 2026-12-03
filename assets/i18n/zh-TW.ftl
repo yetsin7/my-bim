@@ -4251,3 +4251,4 @@ cost-line-total = 金額
 cost-no-elements = 此範圍內沒有元件。
 cost-out-of-range = 價格或金額超出估算範圍。
 cost-enabled = 已定價
+cost-invalid-rate = 請輸入零或正數。

@@ -4252,3 +4252,4 @@ cost-line-total = Сума
 cost-no-elements = У цій області немає елементів.
 cost-out-of-range = Ціна або сума виходить за межі кошторису.
 cost-enabled = З ціною
+cost-invalid-rate = Введіть нуль або додатне число.

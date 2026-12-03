@@ -502,6 +502,9 @@ material's identity to estimate the finish cost. The table shows the measured
 area, the rate and the amount for each finish. It also totals the area with no
 price yet. The category, level and current-view filters apply to both reports.
 
+Click a material's unit price in either report to enter or clear the rate.
+The subtotal refreshes when you confirm, and Undo restores the previous rate.
+
 ## Construction phases
 
 - **View → Browser Organization** (also *Browser Organization…* in the menu of a group in the project browser) sets how the browser groups the views. *Default* lists them by view type alone, as before. *New* adds a named scheme that groups by view type and then by level, so each plan type holds a group per level with that level's plans; the lists under the schemes change what it groups by, from the outermost group in: *View type*, *Level*, *Discipline* (architecture, structure and each building service, for plans) and *Phase*. A view without a value for a criterion (a section has no level) stays beside that criterion's groups. The marked scheme is the one in use and the browser follows it at once; its name is edited in place and *Delete* removes it. Groups fold and unfold with a click and show how many views they hold; plans come in the order of their levels. The schemes are kept in the project. OK keeps the changes, Cancel undoes them.

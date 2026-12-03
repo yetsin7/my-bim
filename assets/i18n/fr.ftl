@@ -4251,3 +4251,4 @@ cost-line-total = Montant
 cost-no-elements = Aucun élément dans ce périmètre.
 cost-out-of-range = Un prix ou un montant dépasse la plage de l’estimation.
 cost-enabled = Avec prix
+cost-invalid-rate = Saisissez zéro ou un nombre positif.

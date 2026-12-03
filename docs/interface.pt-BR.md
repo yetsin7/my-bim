@@ -496,6 +496,8 @@ Em **Materiais → Identidade → Informações do produto**, ative **Com preço
 
 Na mesma janela, selecione **Acabamentos pintados** para medir superfícies com materiais aplicados pela ferramenta **Pintar**. As áreas seguem as faces atuais do modelo, incluindo aberturas e repinturas. Preencha **Preço por m²** na identidade do material para estimar o custo do acabamento. A tabela indica a área, o preço e o valor de cada acabamento e soma a área ainda sem preço. Os filtros de categoria, nível e vista ativa se aplicam aos dois relatórios.
 
+Clique no preço unitário de um material em qualquer um dos relatórios para preencher ou limpar o valor. O subtotal é recalculado ao confirmar, e **Desfazer** restaura o preço anterior.
+
 ## Fases de construção
 
 - **Vista → Organização do navegador** (também *Organização do navegador…* no menu de um grupo do navegador de projeto) define como o navegador agrupa as vistas. *Padrão* lista as vistas apenas por tipo, como antes. *Novo* cria um esquema com nome que agrupa por tipo de vista e depois por nível: cada tipo de planta passa a ter um grupo por nível com as plantas daquele nível; as listas abaixo dos esquemas mudam os critérios, do grupo mais externo para dentro: *Tipo de vista*, *Nível*, *Disciplina* (arquitetura, estrutura e cada instalação, para plantas) e *Fase*. Uma vista sem valor para um critério (um corte não tem nível) fica ao lado dos grupos daquele critério. O esquema marcado é o que está em uso, e o navegador o segue na hora; o nome é editado no lugar e *Excluir* o remove. Os grupos abrem e fecham com um clique e mostram quantas vistas contêm; as plantas seguem a ordem dos níveis. Os esquemas ficam guardados no projeto. OK mantém as alterações, Cancelar as desfaz.

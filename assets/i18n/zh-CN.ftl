@@ -4251,3 +4251,4 @@ cost-line-total = 金额
 cost-no-elements = 此范围内没有图元。
 cost-out-of-range = 价格或金额超出估算范围。
 cost-enabled = 已定价
+cost-invalid-rate = 请输入零或正数。

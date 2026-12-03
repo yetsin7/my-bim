@@ -8130,6 +8130,68 @@ fn the_material_takeoff_lists_and_copies_the_materials() {
 }
 
 #[test]
+fn editing_a_material_rate_from_takeoff_updates_the_report_in_one_undo_step() {
+    use serde_json::json;
+
+    let mut state = sample_state();
+    let report = state.session.execute("material_takeoff", json!({})).unwrap();
+    let material = report["materials"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|row| row["material"].as_str())
+        .find(|name| state.project().material(name).is_some())
+        .unwrap();
+    state
+        .session
+        .execute(
+            "material_set",
+            json!({"material":material,"values":{"identity":{"cost_per_cubic_meter":83,"cost_per_square_meter":9}}}),
+        )
+        .unwrap();
+    let depth = state.session.doc.undo_depth();
+    state.dialogs.takeoff = true;
+    state.dialogs.takeoff_mode = crate::takeoff_ui::Mode::VolumeCosts;
+    let mut harness = app_harness(state);
+    harness.get_by_role_and_label(Role::Button, "83").click();
+    harness.run();
+    assert!(harness.state().dialogs.takeoff_rate_edit.is_some());
+    harness.get_by_role_and_label(Role::CheckBox, &t!("cost-enabled")).click();
+    harness.run();
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.state().dialogs.takeoff);
+    assert!(harness.state().dialogs.takeoff_rate_edit.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+
+    harness.get_by_role_and_label(Role::Button, "83").click();
+    harness.run();
+    for amount in ["-2", "12,50"] {
+        harness.query_all_by_role(Role::TextInput).next().unwrap().focus();
+        harness.run();
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        harness.query_all_by_role(Role::TextInput).find(|node| node.is_focused()).unwrap().type_text(amount);
+        harness.run();
+        harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+        harness.run();
+        if amount == "-2" {
+            assert!(harness.state().dialogs.takeoff_rate_edit.is_some());
+            assert_eq!(harness.state().session.doc.undo_depth(), depth);
+        }
+    }
+    assert!(harness.state().dialogs.takeoff);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+    let saved = &harness.state().project().material(material).unwrap().identity;
+    assert_eq!(saved.cost_per_cubic_meter, Some(12.5));
+    assert_eq!(saved.cost_per_square_meter, Some(9.0));
+    assert!(harness.query_by_role_and_label(Role::Button, &cc_views::format::trimmed(12.5, 6)).is_some());
+
+    harness.state_mut().session.execute("undo", json!({})).unwrap();
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::Button, "83").is_some());
+}
+
+#[test]
 fn cs_starts_placement_of_the_selected_type() {
     let mut state = sample_state();
     let source = state.project().elements.values().find(|e| e.category() == cc_core::Category::Door).unwrap().clone();

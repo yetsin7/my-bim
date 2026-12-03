@@ -4251,3 +4251,4 @@ cost-line-total = Betrag
 cost-no-elements = Dieser Bereich enthält keine Elemente.
 cost-out-of-range = Ein Preis oder Betrag überschreitet den zulässigen Bereich.
 cost-enabled = Mit Preis
+cost-invalid-rate = Gib null oder eine positive Zahl ein.

@@ -4250,3 +4250,4 @@ cost-line-total = Importe
 cost-no-elements = No hay elementos en este ámbito.
 cost-out-of-range = Un precio o importe excede el rango del presupuesto.
 cost-enabled = Con precio
+cost-invalid-rate = Escribe cero o un número positivo.

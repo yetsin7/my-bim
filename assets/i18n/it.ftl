@@ -4251,3 +4251,4 @@ cost-line-total = Importo
 cost-no-elements = Nessun elemento nell’ambito selezionato.
 cost-out-of-range = Un prezzo o un importo supera l’intervallo del preventivo.
 cost-enabled = Con prezzo
+cost-invalid-rate = Inserisci zero o un numero positivo.

@@ -4250,3 +4250,4 @@ cost-line-total = Amount
 cost-no-elements = There are no elements in this scope.
 cost-out-of-range = A price or amount exceeds the estimate range.
 cost-enabled = Has a price
+cost-invalid-rate = Enter zero or a positive number.

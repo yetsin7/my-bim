@@ -5,7 +5,7 @@ use crate::review_filters;
 use crate::state::AppState;
 use crate::t;
 use crate::theme;
-use cc_core::Category;
+use cc_core::{Category, Material, Project};
 use cc_engine::commands::takeoff::{MaterialTakeoff, PaintedFinishTakeoff};
 use egui::{Context, Ui};
 use serde_json::Value;
@@ -16,6 +16,48 @@ pub enum Mode {
     Quantities,
     VolumeCosts,
     PaintedFinishes,
+}
+
+#[derive(Clone, Copy)]
+enum RateKind {
+    Volume,
+    Area,
+}
+
+impl RateKind {
+    fn label(self) -> String {
+        match self {
+            Self::Volume => t!("material-cost-per-volume"),
+            Self::Area => t!("material-cost-per-area"),
+        }
+    }
+
+    fn get(self, material: &Material) -> Option<f64> {
+        match self {
+            Self::Volume => material.identity.cost_per_cubic_meter,
+            Self::Area => material.identity.cost_per_square_meter,
+        }
+    }
+
+    fn set(self, material: &mut Material, rate: Option<f64>) {
+        match self {
+            Self::Volume => material.identity.cost_per_cubic_meter = rate,
+            Self::Area => material.identity.cost_per_square_meter = rate,
+        }
+    }
+}
+
+pub struct RateEdit {
+    material: String,
+    kind: RateKind,
+    enabled: bool,
+    price: String,
+    error: Option<String>,
+}
+
+struct Row {
+    material: Option<String>,
+    cells: Vec<String>,
 }
 
 pub fn show(ctx: &Context, state: &mut AppState) {
@@ -50,8 +92,9 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     let mut next_mode = mode;
     let mut breakdown = state.dialogs.takeoff_breakdown;
     let show_breakdown = breakdown && mode == Mode::Quantities;
-    let rows = report_rows(out, show_breakdown, mode);
+    let rows = report_rows(out, state.project(), show_breakdown, mode);
     let titles = header(show_breakdown, mode);
+    let mut edit_material = None;
     let mut copy = None;
     let width = if mode == Mode::Quantities { 550.0 } else { 690.0 };
     let response = Dialog::new("takeoff", t!("dlg-takeoff")).width(width).show(
@@ -78,7 +121,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
                 {
                     estimate_summary(ui, estimate, mode);
                 }
-                body(ui, &titles, &rows, show_breakdown, filters.use_view, mode);
+                edit_material = body(ui, &titles, &rows, show_breakdown, filters.use_view, mode);
             }
         },
         |f| {
@@ -102,25 +145,101 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     if (response.clicked.is_some() && !copied) || response.dismissed {
         state.dialogs.takeoff = false;
         state.dialogs.takeoff_result = None;
+        state.dialogs.takeoff_rate_edit = None;
+        return;
     }
+    if let Some(material) = edit_material {
+        let kind = match mode {
+            Mode::VolumeCosts => Some(RateKind::Volume),
+            Mode::PaintedFinishes => Some(RateKind::Area),
+            Mode::Quantities => None,
+        };
+        if let Some(kind) = kind
+            && let Some(record) = state.project().material(&material)
+        {
+            let rate = kind.get(record);
+            let (units, comma) = cc_views::format::current();
+            let (decimal, _) = units.style.separators(comma);
+            state.dialogs.takeoff_rate_edit = Some(RateEdit {
+                material,
+                kind,
+                enabled: rate.is_some(),
+                price: rate.unwrap_or_default().to_string().replace('.', &decimal.to_string()),
+                error: None,
+            });
+        }
+    }
+    show_rate_editor(ctx, state);
 }
 
-/// Material, optional category, count and volume of each row, as shown.
-fn report_rows(out: Option<&Value>, breakdown: bool, mode: Mode) -> Vec<Vec<String>> {
+fn show_rate_editor(ctx: &Context, state: &mut AppState) {
+    let Some(mut edit) = state.dialogs.takeoff_rate_edit.take() else { return };
+    let Some(material) = state.project().material(&edit.material) else { return };
+    let current = edit.kind.get(material);
+    let label = edit.kind.label();
+    let mut apply = 0;
+    let response = Dialog::new("takeoff-rate", &label).subtitle(&edit.material).width(340.0).show(
+        ctx,
+        |ui| {
+            ui.horizontal(|ui| {
+                let checkbox = ui.checkbox(&mut edit.enabled, t!("cost-enabled"));
+                let amount = egui::TextEdit::singleline(&mut edit.price).desired_width(110.0);
+                let field = ui.add_enabled(edit.enabled, amount).labelled_by(checkbox.id);
+                if field.changed() || checkbox.changed() {
+                    edit.error = None;
+                }
+            });
+            if let Some(error) = &edit.error {
+                ui.colored_label(theme::PALETTE.danger, error);
+            }
+        },
+        |footer| {
+            apply = footer.primary(t!("action-ok"));
+            footer.secondary(t!("action-cancel"));
+        },
+    );
+    if response.dismissed || response.clicked.is_some_and(|clicked| clicked != apply) {
+        return;
+    }
+    if response.clicked == Some(apply) {
+        let rate = if edit.enabled {
+            let Some(value) = cc_views::format::parse_number(&edit.price).filter(|value| *value >= 0.0) else {
+                edit.error = Some(t!("cost-invalid-rate"));
+                state.dialogs.takeoff_rate_edit = Some(edit);
+                ctx.request_repaint();
+                return;
+            };
+            Some(value)
+        } else {
+            None
+        };
+        if current == rate || crate::engine_edit::material(state, &edit.material, None, |m| edit.kind.set(m, rate)) {
+            ctx.request_repaint();
+            return;
+        }
+        edit.error = Some(state.message.clone());
+    }
+    state.dialogs.takeoff_rate_edit = Some(edit);
+}
+
+fn report_rows(out: Option<&Value>, project: &Project, breakdown: bool, mode: Mode) -> Vec<Row> {
     let list = out.and_then(|o| o["materials"].as_array()).map(Vec::as_slice).unwrap_or_default();
     let mut rows = Vec::new();
     for m in list {
-        let name = m["material"].as_str().filter(|n| !n.is_empty());
-        let name = name.map_or_else(|| t!("takeoff-no-material"), str::to_string);
+        let material = m["material"].as_str().filter(|n| !n.is_empty());
+        let name = material.map_or_else(|| t!("takeoff-no-material"), str::to_string);
         if breakdown {
             if let Some(categories) = m["categories"].as_object() {
                 for (category, volume) in categories {
-                    rows.push(vec![
-                        name.clone(),
-                        crate::plugin_form::category_label(category),
-                        m["category_elements"][category].to_string(),
-                        cc_views::format::volume(volume.as_f64().unwrap_or_default()),
-                    ]);
+                    rows.push(Row {
+                        material: None,
+                        cells: vec![
+                            name.clone(),
+                            crate::plugin_form::category_label(category),
+                            m["category_elements"][category].to_string(),
+                            cc_views::format::volume(volume.as_f64().unwrap_or_default()),
+                        ],
+                    });
                 }
             }
         } else {
@@ -139,7 +258,10 @@ fn report_rows(out: Option<&Value>, breakdown: bool, mode: Mode) -> Vec<Vec<Stri
                     optional_amount(&m["estimated_cost"], 2),
                 ]),
             }
-            rows.push(row);
+            rows.push(Row {
+                material: material.filter(|name| project.material(name).is_some()).map(str::to_owned),
+                cells: row,
+            });
         }
     }
     rows
@@ -172,9 +294,9 @@ fn header(breakdown: bool, mode: Mode) -> Vec<String> {
 }
 
 /// The table as tab-separated lines, which spreadsheets paste into cells.
-fn table_text(titles: &[String], rows: &[Vec<String>]) -> String {
+fn table_text(titles: &[String], rows: &[Row]) -> String {
     std::iter::once(titles)
-        .chain(rows.iter().map(Vec::as_slice))
+        .chain(rows.iter().map(|row| row.cells.as_slice()))
         .map(|r| r.iter().map(|cell| review_filters::clipboard_cell(cell)).collect::<Vec<_>>().join("\t"))
         .collect::<Vec<_>>()
         .join("\n")
@@ -196,7 +318,15 @@ fn estimate_summary(ui: &mut Ui, estimate: &Value, mode: Mode) {
     });
 }
 
-fn body(ui: &mut Ui, titles: &[String], rows: &[Vec<String>], breakdown: bool, scoped_view: bool, mode: Mode) {
+fn body(
+    ui: &mut Ui,
+    titles: &[String],
+    rows: &[Row],
+    breakdown: bool,
+    scoped_view: bool,
+    mode: Mode,
+) -> Option<String> {
+    let mut edit_material = None;
     if rows.is_empty() {
         let empty = if mode == Mode::PaintedFinishes { t!("takeoff-no-painted-finishes") } else { t!("takeoff-none") };
         ui.label(empty);
@@ -210,12 +340,17 @@ fn body(ui: &mut Ui, titles: &[String], rows: &[Vec<String>], breakdown: bool, s
                     }
                     ui.end_row();
                     for row in rows {
-                        for (column, cell) in row.iter().enumerate() {
-                            if column == 0 || (column == 1 && breakdown) {
-                                ui.add_sized(
-                                    [if column == 0 { 150.0 } else { 125.0 }, 16.0],
-                                    egui::Label::new(cell).truncate(),
-                                );
+                        let material = ui.add_sized([150.0, 16.0], egui::Label::new(&row.cells[0]).truncate());
+                        for (column, cell) in row.cells.iter().enumerate().skip(1) {
+                            if column == 3
+                                && mode != Mode::Quantities
+                                && let Some(name) = &row.material
+                            {
+                                if ui.button(cell).labelled_by(material.id).on_hover_text(t!("action-edit")).clicked() {
+                                    edit_material = Some(name.clone());
+                                }
+                            } else if column == 1 && breakdown {
+                                ui.add_sized([125.0, 16.0], egui::Label::new(cell).truncate());
                             } else {
                                 ui.label(cell);
                             }
@@ -230,4 +365,5 @@ fn body(ui: &mut Ui, titles: &[String], rows: &[Vec<String>], breakdown: bool, s
     if !scoped_view {
         ui.label(theme::caption(t!("takeoff-note")));
     }
+    edit_material
 }
