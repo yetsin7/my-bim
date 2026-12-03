@@ -50,6 +50,7 @@ pub struct Dialogs {
     pub levels: bool,
     pub materials: bool,
     pub type_editor: Option<ElementTypeId>,
+    pub family_types: Option<crate::family_types::Draft>,
     /// The New Component dialog: the name typed and the kind picked.
     pub new_component: Option<crate::new_component_dialog::NewComponent>,
     /// Type name being edited by "Rename" in the type dialog.
@@ -79,12 +80,16 @@ pub struct Dialogs {
     /// The lightning protection coverage check, with the class it checks
     /// and its last result (class, document revision, `lps_check` output).
     pub lps_check: bool,
-    /// The interference check, with its last result (document revision, `interference_check` output).
+    /// The interference check, with its last result (revision, view scope, command output).
     pub interference: bool,
-    pub interference_result: Option<(u64, serde_json::Value)>,
-    /// The material takeoff, with its last result (document revision, `material_takeoff` output).
+    pub interference_result: Option<(u64, Option<ViewId>, serde_json::Value)>,
+    pub interference_filters: crate::review_filters::Filters,
+    pub interference_against: Option<cc_core::Category>,
+    /// The material takeoff, with its last result (revision, view scope, command output).
     pub takeoff: bool,
-    pub takeoff_result: Option<(u64, serde_json::Value)>,
+    pub takeoff_result: Option<(u64, Option<ViewId>, serde_json::Value)>,
+    pub takeoff_filters: crate::review_filters::Filters,
+    pub takeoff_breakdown: bool,
     pub lps_class: cc_core::LpsClass,
     pub lps_result: Option<(cc_core::LpsClass, u64, serde_json::Value)>,
     /// The structured cabling per rack, with its last result (document revision, `cabling_list` output).
@@ -94,6 +99,8 @@ pub struct Dialogs {
     pub graphics: Option<crate::graphics_dialog::GraphicsDialog>,
     /// Graphic overrides of the selected elements in a view.
     pub element_override: Option<crate::graphics_dialog::OverrideDialog>,
+    /// Category choices for the current model selection.
+    pub selection_filter: Option<crate::selection_filter::FilterDialog>,
     /// The view filter editor.
     pub filters: Option<crate::graphics_dialog::FilterEditor>,
     /// The view template manager.
@@ -244,6 +251,8 @@ pub struct AppState {
     pub wall_height: f64,
     /// Vertical offset of newly drawn walls above or below their base level, in meters.
     pub wall_base_offset: f64,
+    /// Override the type's structural intent when drawing walls.
+    pub wall_structural: Option<bool>,
     /// Vertical offset from the selected top level, ignored for unconnected walls.
     pub wall_top_offset: f64,
     /// Sill of the windows and niches the hosted tool places, set in the
@@ -377,6 +386,7 @@ impl AppState {
             key_buffer: String::new(),
             typed: Default::default(),
             wall_height: 3.0,
+            wall_structural: None,
             wall_base_offset: 0.0,
             wall_top_offset: 0.0,
             hosted_sill: None,
@@ -633,6 +643,7 @@ impl AppState {
         crate::profiles_dialog::settle_abandoned(self);
         self.detail_draw = None;
         self.tool = tool;
+        self.wall_structural = None;
         self.hosted_sill = None;
         self.interaction = Interaction::default();
         self.typed.clear();

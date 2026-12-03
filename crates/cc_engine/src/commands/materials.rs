@@ -344,3 +344,50 @@ impl Command for MaterialTextureClear {
         Ok(material_out(s, &name))
     }
 }
+
+/// Add the Guanacaste 3D regional and textured material catalog to the project.
+/// Embedded color maps travel with the project. Existing materials are kept.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialGuanacasteLoad {}
+
+impl Command for MaterialGuanacasteLoad {
+    const NAME: &'static str = "material_guanacaste_load";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let materials = crate::guanacaste::missing_materials(s.project())?;
+        let names: Vec<String> = materials.iter().map(|m| m.name.clone()).collect();
+        if !materials.is_empty() {
+            edit(s, t!("tx-guanacaste-materials"), |e| {
+                e.materials_mut().extend(materials);
+                Ok(())
+            })?;
+        }
+        Ok(json!({ "added": names.len(), "names": names }))
+    }
+}
+
+/// Import a Guanacaste 3D material package (.g3dm). Its base-color image is embedded
+/// with its repeat in meters, and the uniform roughness is mapped to an appearance finish.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaterialGuanacasteImport {
+    /// Path of the version 1 .g3dm JSON manifest with its neighboring albedo image.
+    pub path: std::path::PathBuf,
+}
+
+impl Command for MaterialGuanacasteImport {
+    const NAME: &'static str = "material_guanacaste_import";
+    const KIND: CommandKind = CommandKind::Edit;
+    const READS_FILES: bool = true;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let mut material = crate::session::guard(|| crate::guanacaste::load_material(s, &self.path))??;
+        let name = unique_name(s.project(), &material.name);
+        material.name.clone_from(&name);
+        edit(s, t!("tx-modify-material"), |e| {
+            e.materials_mut().push(material);
+            Ok(())
+        })?;
+        Ok(material_out(s, &name))
+    }
+}

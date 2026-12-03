@@ -57,4 +57,32 @@ fn bad_input_is_refused() {
     let mut s = Session::default();
     assert!(s.execute("interference_check", json!({"tolerance": -1.0})).is_err());
     assert!(s.execute("interference_check", json!({"categories": ["nothing"]})).is_err());
+    assert!(s.execute("interference_check", json!({"level": 0})).is_err());
+    let schedule = run(&mut s, "views_list", json!({"category": "schedule"}))[0]["id"].clone();
+    assert!(s.execute("interference_check", json!({"view": schedule})).is_err());
+}
+
+#[test]
+fn a_level_scope_keeps_clashes_that_cross_levels() {
+    let mut s = Session::default();
+    let mezzanine = run(&mut s, "level_create", json!({"name": "Mezzanine", "elevation": 1.0}));
+    let unused = run(&mut s, "level_create", json!({"name": "Unmodeled", "elevation": 10.0}));
+    let ground = run(&mut s, "levels_list", json!({}))[0]["id"].clone();
+    run(&mut s, "wall_create", json!({"start": [0.0, 0.0], "end": [6.0, 0.0], "level": ground, "height": 4.0}));
+    run(&mut s, "wall_create", json!({"start": [2.0, 0.05], "end": [8.0, 0.05], "level": mezzanine["id"]}));
+    assert_eq!(count(&mut s, json!({"level": ground})), 1);
+    assert_eq!(count(&mut s, json!({"level": "Mezzanine"})), 1);
+    assert_eq!(count(&mut s, json!({"level": unused["id"]})), 0);
+}
+
+#[test]
+fn view_visibility_excludes_hidden_categories_from_clashes() {
+    let mut s = Session::default();
+    wall(&mut s, [0.0, 0.0], [6.0, 0.0]);
+    wall(&mut s, [2.0, 0.05], [8.0, 0.05]);
+    let plan = run(&mut s, "views_list", json!({"category": "floor_plan"}))[0]["id"].clone();
+    assert_eq!(count(&mut s, json!({"view": plan})), 1);
+    run(&mut s, "view_graphics_set", json!({"view": plan, "category": "wall", "visible": false}));
+    assert_eq!(count(&mut s, json!({"view": plan})), 0);
+    assert_eq!(count(&mut s, json!({})), 1);
 }

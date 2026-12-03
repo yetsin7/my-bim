@@ -20,6 +20,7 @@ pub mod extension;
 pub mod files;
 pub mod gltf;
 pub mod graph;
+mod guanacaste;
 pub mod i18n;
 pub mod import_material;
 pub mod obj;

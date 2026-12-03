@@ -8,12 +8,13 @@ use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use crate::t;
 use cc_core::{
-    CameraState, Direction, Project, RenderSettings, ShadingSettings, SheetSize, View, ViewCategory, ViewId, ViewKind,
-    Viewport,
+    CameraState, Direction, EditCtx, Element, ElementId, Project, RenderSettings, ShadingSettings, SheetSize, View,
+    ViewCategory, ViewId, ViewKind, Viewport,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 pub(crate) fn view_out(s: &Session, id: ViewId) -> Value {
     view_json(s, id).unwrap_or(json!({ "id": id.0 }))
@@ -530,7 +531,8 @@ impl Command for ViewSet {
     }
 }
 
-/// Copy a view (a copied sheet starts without viewports), in one undo step.
+/// Copy a view in one undo step. A copied sheet gets a unique number, is
+/// unissued, and starts without viewports unless `placed_views` is enabled.
 /// With `detailing`, what is drawn in it comes along: detail lines, filled
 /// and masking regions, text notes, dimensions (still measuring the same
 /// elements), level marks, detail components and imported drawings; the
@@ -540,9 +542,12 @@ impl Command for ViewSet {
 pub struct ViewDuplicate {
     /// The view to copy (id or name).
     pub view: Ref,
-    /// Copy the elements drawn in the view too (default: only the view).
+    /// Copy the elements drawn in each copied view too (default: only the views).
     #[serde(default)]
     pub detailing: bool,
+    /// For a sheet, duplicate its placed views and preserve their positions (default: false).
+    #[serde(default)]
+    pub placed_views: bool,
 }
 
 impl Command for ViewDuplicate {
@@ -552,39 +557,122 @@ impl Command for ViewDuplicate {
         let p = s.project();
         let id = refs::view(p, &self.view)?;
         let mut v = p.view(id).cloned().ok_or_else(|| EngineError::not_found("view"))?;
-        v.name = t!("copy-of", "name" => v.name);
-        // A callout stands for one view: the copy keeps the crop only.
-        v.callout = None;
-        if let ViewKind::Sheet { viewports, number, .. } = &mut v.kind {
-            // A view can be placed on only one sheet.
-            viewports.clear();
-            number.push('a');
-        }
-        let mut set = match self.detailing {
-            true => {
-                let owned: Vec<_> = p.elements.values().filter(|e| e.owner_view() == Some(id)).map(|e| e.id).collect();
-                p.copy_set(&owned)
+        let viewports = match &mut v.kind {
+            ViewKind::Sheet { viewports, number, issue_date, .. } => {
+                *number = unique_copy_label(format!("{number}a"), |candidate| {
+                    p.views.values().any(
+                        |v| matches!(&v.kind, ViewKind::Sheet { number, .. } if number.eq_ignore_ascii_case(candidate)),
+                    )
+                });
+                issue_date.clear();
+                std::mem::take(viewports)
             }
-            false => Vec::new(),
+            _ if self.placed_views => return Err(EngineError::invalid(t!("review-sheet-required"))),
+            _ => Vec::new(),
         };
-        let (new, copied) = edit(s, t!("tx-duplicate-view"), |e| {
-            v.id = ViewId(e.alloc_id());
-            let new = e.add_view(v);
-            // The copies take the new view and keep their places.
-            for el in &mut set {
-                el.set_owner_view(new);
+        let mut placed = Vec::new();
+        if self.placed_views {
+            for vp in viewports {
+                let view =
+                    p.view(vp.view).filter(|v| v.placeable()).ok_or_else(|| EngineError::not_found("viewport view"))?;
+                placed.push((vp.center, view.clone()));
             }
-            let copied = e.paste_elements(&set, &[cc_core::PlanTransform::IDENTITY], None);
-            Ok((new, copied))
+        }
+        let mut details = BTreeMap::new();
+        if self.detailing {
+            let mut owned = BTreeMap::<ViewId, Vec<ElementId>>::new();
+            owned.insert(id, Vec::new());
+            owned.extend(placed.iter().map(|(_, view)| (view.id, Vec::new())));
+            for element in p.elements.values() {
+                if let Some(ids) = element.owner_view().and_then(|owner| owned.get_mut(&owner)) {
+                    ids.push(element.id);
+                }
+            }
+            details.extend(owned.into_iter().map(|(view, ids)| (view, p.copy_set(&ids))));
+        }
+        let (new, copied, placed_copies) = edit(s, t!("tx-duplicate-view"), |e| {
+            let mut placed_copies = Vec::new();
+            let mut viewport_copies = Vec::new();
+            let mut remap = BTreeMap::new();
+            let mut callouts = Vec::new();
+            for (center, mut view) in placed {
+                let source = view.id;
+                if matches!(view.kind, ViewKind::Section { .. } | ViewKind::Elevation { .. }) {
+                    view.mark_group = Some(view.mark_group.unwrap_or(source));
+                }
+                let callout = view.callout;
+                let (copy, detailing) = duplicate_view(e, view, details.remove(&source).unwrap_or_default());
+                if let Some(callout) = callout {
+                    callouts.push((copy, callout));
+                }
+                remap.insert(source, copy);
+                viewport_copies.push(Viewport { view: copy, center });
+                placed_copies.push(json!({"source": source.0, "id": copy.0, "copied": detailing}));
+            }
+            for (copy, mut callout) in callouts {
+                if let Some(&parent) = remap.get(&callout.parent)
+                    && let Some(view) = e.view_mut(copy)
+                {
+                    callout.parent = parent;
+                    view.callout = Some(callout);
+                }
+            }
+            for copy in remap.values() {
+                if let Some(view) = e.view_mut(*copy) {
+                    let offsets: Vec<_> = view
+                        .mark_offsets
+                        .iter()
+                        .filter_map(|(id, offset)| remap.get(id).map(|copy| (*copy, *offset)))
+                        .collect();
+                    view.mark_offsets.extend(offsets);
+                }
+            }
+            if let ViewKind::Sheet { viewports, .. } = &mut v.kind {
+                *viewports = viewport_copies;
+            }
+            let (new, copied) = duplicate_view(e, v, details.remove(&id).unwrap_or_default());
+            Ok((new, copied, placed_copies))
         })?;
         let mut out = view_out(s, new);
-        if self.detailing
-            && let Some(o) = out.as_object_mut()
-        {
-            o.insert("copied".into(), json!(copied.iter().map(|c| c.0).collect::<Vec<_>>()));
+        if let Some(out) = out.as_object_mut() {
+            if self.detailing {
+                out.insert("copied".into(), json!(copied));
+            }
+            if self.placed_views {
+                out.insert("placed_copies".into(), json!(placed_copies));
+            }
         }
         Ok(out)
     }
+}
+
+fn unique_copy_label(base: String, exists: impl Fn(&str) -> bool) -> String {
+    if !exists(&base) {
+        return base;
+    }
+    let mut suffix = 2;
+    loop {
+        let candidate = format!("{base} ({suffix})");
+        if !exists(&candidate) {
+            return candidate;
+        }
+        suffix += 1;
+    }
+}
+
+fn duplicate_view(e: &mut EditCtx, mut view: View, mut detailing: Vec<Element>) -> (ViewId, Vec<u64>) {
+    view.name = unique_copy_label(t!("copy-of", "name" => view.name), |candidate| {
+        e.project().views.values().any(|v| v.name.eq_ignore_ascii_case(candidate))
+    });
+    // A callout stands for one view: the copy keeps the crop only.
+    view.callout = None;
+    view.id = ViewId(e.alloc_id());
+    let id = e.add_view(view);
+    for element in &mut detailing {
+        element.set_owner_view(id);
+    }
+    let copied = e.paste_elements(&detailing, &[cc_core::PlanTransform::IDENTITY], None);
+    (id, copied.into_iter().map(|element| element.0).collect())
 }
 
 /// Delete a view (and its viewports on sheets; dimensions drawn in it go too).

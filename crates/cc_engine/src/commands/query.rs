@@ -11,6 +11,7 @@ use cc_geom::polygon;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// `FloorPlan` → `floor_plan`.
 pub(crate) fn snake(name: &str) -> String {
@@ -188,18 +189,7 @@ impl Command for ElementsList {
         let category = self.category.as_deref().map(refs::category).transpose()?;
         let level = self.level.as_ref().map(|l| refs::level(p, l)).transpose()?;
         let type_id = self.type_ref.as_ref().map(|t| refs::element_type(p, t)).transpose()?;
-        let shown: Option<std::collections::BTreeSet<ElementId>> = match &self.view {
-            Some(v) => {
-                let view = refs::view(p, v)?;
-                // A schedule draws as a table (for sheets) that shows no element: `schedule_table` lists them.
-                if matches!(p.view(view).map(|v| &v.kind), Some(cc_core::ViewKind::Schedule { .. })) {
-                    return Err(EngineError::invalid(t!("msg-view-not-graphical")));
-                }
-                let drawing = s.drawing(view).ok_or_else(|| EngineError::invalid(t!("msg-view-not-graphical")))?;
-                Some(drawing.prims.iter().filter_map(cc_views::Prim::element).collect())
-            }
-            None => None,
-        };
+        let shown = self.view.as_ref().map(|view| drawing_element_ids(s, view)).transpose()?;
         let p = s.project();
         Ok(p.elements
             .values()
@@ -216,6 +206,187 @@ impl Command for ElementsList {
                 })
             })
             .collect())
+    }
+}
+
+/// The element ids in a graphical view, including its current temporary visibility.
+fn drawing_element_ids(s: &mut Session, view: &Ref) -> Result<BTreeSet<ElementId>> {
+    let view = refs::view(s.project(), view)?;
+    // Schedules display tables rather than selectable drawing primitives.
+    if matches!(s.project().view(view).map(|v| &v.kind), Some(cc_core::ViewKind::Schedule { .. })) {
+        return Err(EngineError::invalid(t!("msg-view-not-graphical")));
+    }
+    let drawing = s.drawing(view).ok_or_else(|| EngineError::invalid(t!("msg-view-not-graphical")))?;
+    Ok(drawing.prims.iter().filter_map(cc_views::Prim::element).collect())
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct SelectionCategory {
+    pub category: String,
+    pub count: usize,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct SelectionResult {
+    pub ids: Vec<u64>,
+    pub categories: Vec<SelectionCategory>,
+}
+
+/// Count the categories of a set of selected elements and return the ids kept
+/// by an optional category filter. Counts describe the input selection.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElementsFilterSelection {
+    /// Selected element ids. Duplicates count once.
+    pub ids: Vec<u64>,
+    /// Category names to keep (omitted keeps all, an empty array keeps none).
+    #[serde(default)]
+    pub categories: Option<Vec<String>>,
+}
+
+impl Command for ElementsFilterSelection {
+    const NAME: &'static str = "elements_filter_selection";
+    const KIND: CommandKind = CommandKind::Query;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let project = s.project();
+        let kept: Option<BTreeSet<_>> = self
+            .categories
+            .map(|names| names.iter().map(|name| refs::category(name)).collect::<Result<_>>())
+            .transpose()?;
+        let mut counts = BTreeMap::new();
+        let mut ids = Vec::new();
+        for raw_id in self.ids.into_iter().collect::<BTreeSet<_>>() {
+            let element = project
+                .element(ElementId(raw_id))
+                .ok_or_else(|| EngineError::not_found(format!("no element with id {raw_id}")))?;
+            let category = element.category();
+            *counts.entry(category).or_insert(0) += 1;
+            if kept.as_ref().is_none_or(|categories| categories.contains(&category)) {
+                ids.push(raw_id);
+            }
+        }
+        let categories = counts
+            .into_iter()
+            .map(|(c, count)| SelectionCategory { category: refs::category_name(c), count })
+            .collect();
+        Ok(json!(SelectionResult { ids, categories }))
+    }
+}
+
+/// Find every instance of the types of the given elements, in a view or
+/// across the project. An element without a model type matches only itself.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ElementsFindInstances {
+    /// Element ids whose types to find.
+    pub ids: Vec<u64>,
+    /// Graphical view id or name (omitted searches the entire project).
+    #[serde(default)]
+    pub view: Option<Ref>,
+}
+
+impl Command for ElementsFindInstances {
+    const NAME: &'static str = "elements_find_instances";
+    const KIND: CommandKind = CommandKind::Query;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let shown = self.view.as_ref().map(|view| drawing_element_ids(s, view)).transpose()?;
+        let project = s.project();
+        let mut types = BTreeSet::new();
+        let mut untyped = BTreeSet::new();
+        for id in self.ids {
+            let element = project
+                .element(ElementId(id))
+                .ok_or_else(|| EngineError::not_found(format!("no element with id {id}")))?;
+            if project.element_type(element.type_id).is_some() {
+                types.insert((element.category(), element.type_id));
+            } else {
+                untyped.insert(element.id);
+            }
+        }
+        let matches = |element: &cc_core::Element| {
+            types.contains(&(element.category(), element.type_id)) || untyped.contains(&element.id)
+        };
+        // Enumerate the scope directly: visible queries need not scan off-view elements.
+        let ids: Vec<_> = match shown {
+            Some(shown) => shown.into_iter().filter(|id| project.element(*id).is_some_and(matches)).collect(),
+            None => project.elements.values().filter(|element| matches(element)).map(|element| element.id).collect(),
+        };
+        Ok(json!({ "ids": ids }))
+    }
+}
+
+/// World-space extents of selected geometry in a graphical view.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "dimension", rename_all = "snake_case")]
+pub enum SelectionBounds {
+    Drawing { min: [f64; 2], max: [f64; 2] },
+    Model { min: [f64; 3], max: [f64; 3] },
+}
+
+/// Bounds of the part of a selection drawn in a graphical view, including its
+/// visibility and detail settings. Returns null bounds when nothing is drawn.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ViewSelectionBounds {
+    /// Graphical view id or name.
+    pub view: Ref,
+    /// The selected element ids.
+    pub ids: Vec<u64>,
+}
+
+impl Command for ViewSelectionBounds {
+    const NAME: &'static str = "view_selection_bounds";
+    const KIND: CommandKind = CommandKind::Query;
+
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let view = refs::view(s.project(), &self.view)?;
+        let ids = self.ids.into_iter().map(ElementId).collect::<BTreeSet<_>>();
+        let v = s.project().view(view).ok_or_else(|| EngineError::not_found("view"))?;
+        if !v.kind.has_graphics() {
+            return Err(EngineError::invalid(t!("msg-view-not-graphical")));
+        }
+        let bounds = if let cc_core::ViewKind::ThreeD { analytical, rebar, .. } = v.kind {
+            let detail = v.detail;
+            s.view_geometry(view);
+            let geom = s.geom_for(view);
+            let project = s.project();
+            let v = project.view(view).ok_or_else(|| EngineError::not_found("view"))?;
+            let mut resolver = cc_views::graphics::Resolver::new(project, geom, v, s.temporary(view));
+            let mut bounds = None;
+            let mut include = |min: glam::DVec3, max: glam::DVec3| {
+                bounds =
+                    Some(bounds.map_or((min, max), |(lo, hi): (glam::DVec3, glam::DVec3)| (lo.min(min), hi.max(max))));
+            };
+            for solid in geom.solids.iter().filter(|solid| ids.contains(&solid.element)) {
+                let visible =
+                    analytical || rebar || (solid.detail.shows(detail) && resolver.style(solid.element).is_some());
+                if visible && let Some((min, max)) = solid.bounds() {
+                    include(min, max);
+                }
+            }
+            if analytical {
+                let model = cc_geom::analytical::analytical_model(project, geom);
+                for member in model.members.iter().filter(|m| ids.contains(&m.element)) {
+                    for point in model.points(member, cc_core::arc::ARC_STEP) {
+                        include(point, point);
+                    }
+                }
+            } else if rebar {
+                for set in
+                    geom.rebar.values().filter(|r| ids.contains(&r.element) || r.host.is_some_and(|h| ids.contains(&h)))
+                {
+                    for point in set.bars.iter().flat_map(|bar| bar.points.iter().copied()) {
+                        include(point, point);
+                    }
+                }
+            }
+            bounds.map(|(min, max)| SelectionBounds::Model { min: min.to_array(), max: max.to_array() })
+        } else {
+            s.drawing(view)
+                .and_then(|drawing| drawing.selection_bounds(&ids))
+                .map(|(min, max)| SelectionBounds::Drawing { min: min.to_array(), max: max.to_array() })
+        };
+        Ok(json!(bounds))
     }
 }
 

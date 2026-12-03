@@ -21,6 +21,8 @@ cp "$binary" "$app/Contents/MacOS/mybim"
 chmod 755 "$app/Contents/MacOS/mybim"
 mkdir -p "$app/Contents/Resources/Licenses"
 cp LICENSE "$app/Contents/Resources/Licenses/Mis-Planos-GPL.txt"
+cp assets/guanacaste/LICENSE "$app/Contents/Resources/Licenses/Guanacaste-3D-MIT.txt"
+cp assets/guanacaste/ATTRIBUTION.md "$app/Contents/Resources/Licenses/Guanacaste-3D-assets.md"
 cp vendor/accesskit_macos/LICENSE-MIT "$app/Contents/Resources/Licenses/AccessKit-MIT.txt"
 cp vendor/accesskit_macos/LICENSE-APACHE "$app/Contents/Resources/Licenses/AccessKit-APACHE.txt"
 # The command line (and MCP server) beside the app, when it was built too.

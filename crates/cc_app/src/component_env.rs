@@ -383,6 +383,7 @@ pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
         );
         crate::ribbon::env_group(ui, state, t!("comp-env-group-datum"), &[CompRefPlane, CompDimension, CompEqual]);
         crate::ribbon::env_group(ui, state, t!("comp-connectors"), &[CompConnector]);
+        crate::ribbon::env_group(ui, state, t!("family-type-group"), &[FamilyTypes, FamilyNewType]);
         crate::ribbon::env_group(ui, state, t!("comp-env-group-component"), &[CompSaveFile]);
         crate::ribbon::env_group(ui, state, t!("comp-env-group-editor"), &[CompFinish, CompCancel]);
     });
@@ -879,11 +880,16 @@ pub(crate) fn types_row(ui: &mut Ui, state: &mut AppState) {
                 }
             });
     });
-    if chosen != current
-        && let Some(env) = state.component_env.as_mut()
+    show_type(state, chosen);
+}
+
+pub(crate) fn show_type(state: &mut AppState, chosen: ElementTypeId) {
+    if let Some(env) = state.component_env.as_mut()
+        && env.type_id != chosen
     {
         env.type_id = chosen;
         env.cameras.clear();
+        env.drafts.clear();
     }
 }
 
@@ -891,6 +897,7 @@ pub(crate) fn types_row(ui: &mut Ui, state: &mut AppState) {
 /// A title block's (`title_block`) numbers are plain millimeters, its texts
 /// are typed in, and a new parameter is a number starting at 0.
 pub(crate) fn params(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDef, title_block: bool) {
+    let (calculated, _) = def.resolve_formulas();
     for p in &def.params {
         let mut value = p.value;
         let mut instance = p.instance;
@@ -900,7 +907,11 @@ pub(crate) fn params(ui: &mut Ui, state: &mut AppState, def: &cc_core::Component
         let r = ui.horizontal(|ui| {
             let width = if title_block { 100.0 } else { 110.0 };
             rename = draft_field(ui, state, &format!("param:{}", p.name), &p.name, width);
-            let r = if title_block && p.kind.is_text() {
+            let r = if let Some(value) = calculated.get(&p.name) {
+                ui.label(crate::family_types::formula_value(p.kind, *value))
+                    .on_hover_text(def.formulas.get(&p.name).map_or("", String::as_str));
+                None
+            } else if title_block && p.kind.is_text() {
                 text = draft_field(ui, state, &format!("param-text:{}", p.name), &p.text, 120.0);
                 None
             } else if title_block {
@@ -908,7 +919,9 @@ pub(crate) fn params(ui: &mut Ui, state: &mut AppState, def: &cc_core::Component
             } else {
                 Some(ui.add(crate::properties::param_value(&mut value, p.kind)))
             };
-            crate::table::checkbox(ui, &mut instance).on_hover_text(t!("comp-param-instance"));
+            ui.add_enabled_ui(!def.formulas.contains_key(&p.name), |ui| {
+                crate::table::checkbox(ui, &mut instance).on_hover_text(t!("comp-param-instance"));
+            });
             delete = ui.small_button("×").on_hover_text(t!("action-delete")).clicked();
             r
         });

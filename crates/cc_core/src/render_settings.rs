@@ -195,6 +195,22 @@ fn repair_u32(v: &mut u32, min: u32, max: u32) -> bool {
 }
 
 impl RenderSettings {
+    /// A fast composition check using the same camera, aspect and lighting.
+    /// This copy is only used for one render.
+    pub fn quick_preview(&self) -> Self {
+        const SIDE: u32 = 640;
+        let mut preview = self.clone();
+        preview.repair();
+        let longest = preview.width.max(preview.height);
+        if longest > SIDE {
+            let scaled = |side: u32| ((side * SIDE + longest / 2) / longest).max(MIN_SIZE);
+            (preview.width, preview.height) = (scaled(preview.width), scaled(preview.height));
+        }
+        preview.samples = preview.samples.min(8);
+        preview.max_depth = preview.max_depth.min(4);
+        preview
+    }
+
     /// Every value finite and in range, and the output not over [`MAX_PIXELS`].
     pub fn is_valid(&self) -> bool {
         (MIN_SAMPLES..=MAX_SAMPLES).contains(&self.samples)

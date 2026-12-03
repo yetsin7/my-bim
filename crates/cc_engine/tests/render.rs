@@ -83,6 +83,25 @@ fn renders_a_region_only() {
 }
 
 #[test]
+fn preview_caps_output_and_keeps_saved_settings() {
+    let mut s = house();
+    let view = "{3D}";
+    run(&mut s, "view_set", json!({"view": view, "render": {"width": 800, "height": 400, "samples": 24}}));
+    let before = run(&mut s, "view_get", json!({"view": view}));
+    let depth = s.doc.undo_depth();
+    let path = scratch("preview.png");
+    let out = run(&mut s, "view_render", json!({"view": view, "path": path, "preview": true}));
+    assert_eq!(out["samples"], 8);
+    assert_eq!(image::open(&path).unwrap().to_rgb8().dimensions(), (640, 320));
+    assert_eq!(run(&mut s, "view_get", json!({"view": view})), before);
+    assert_eq!(s.doc.undo_depth(), depth);
+    assert_eq!(
+        refused(&mut s, "view_render", json!({"view": view, "path": path, "preview": true, "region": [0, 0, 16, 16]})),
+        ErrorCode::InvalidArguments
+    );
+}
+
+#[test]
 fn refuses_what_it_cannot_render() {
     let mut s = house();
     let plan = run(&mut s, "views_list", json!({"category": "floor_plan"}))[0]["id"].clone();

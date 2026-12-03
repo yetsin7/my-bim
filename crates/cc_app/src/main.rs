@@ -29,12 +29,14 @@ mod dialogs;
 mod dim_edit;
 mod dim_type_ui;
 mod engine_edit;
+mod family_types;
 mod fill_patterns_dialog;
 mod gestures;
 mod gpu;
 mod graph_ui;
 mod graphics_dialog;
 mod grid_frame_ui;
+mod guanacaste;
 mod home;
 mod i18n;
 mod icons;
@@ -74,9 +76,11 @@ mod properties;
 mod recovery;
 mod region_ui;
 mod render_ui;
+mod review_filters;
 mod ribbon;
 mod schedule_ui;
 mod section_mark;
+mod selection_filter;
 mod sheet;
 mod sheet_props;
 mod side_panels;
@@ -185,7 +189,7 @@ fn app_icon() -> egui::IconData {
     eframe::icon_data::from_png_bytes(theme::APP_ICON_PNG).unwrap_or_default()
 }
 
-/// `constructcraft [project.ccad] [--view NAME]... [--graph FILE.ccgraph] [--lang en|pt-BR|es|fr|de|it|lo|pl|uk-UA|zh-TW|zh-CN|ja]`
+/// `constructcraft [project.misp] [--view NAME]... [--graph FILE.ccgraph] [--lang en|pt-BR|es|fr|de|it|lo|pl|uk-UA|zh-TW|zh-CN|ja]`
 ///
 /// Named views replace the default layout (the first floor plan beside the
 /// 3D view): the first on the left, the second on the right, others as tabs.

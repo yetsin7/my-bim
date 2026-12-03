@@ -302,12 +302,12 @@ impl Command for ComponentParamsGet {
 /// A new value for `param`, checked: a finite number (lengths in meters,
 /// angles in degrees), true or false, a text, a choice's key or a project
 /// material's name.
-enum NewValue {
+pub(super) enum NewValue {
     Number(f64),
     Text(String),
 }
 
-fn new_value(p: &Project, param: &ComponentParam, value: &Value) -> Result<NewValue> {
+pub(super) fn new_value(p: &Project, param: &ComponentParam, value: &Value) -> Result<NewValue> {
     let wrong = |what: &str| EngineError::invalid(format!("'{}' takes {what}", param.name));
     match param.kind {
         ParamKind::Boolean => match value {
@@ -350,6 +350,17 @@ fn new_value(p: &Project, param: &ComponentParam, value: &Value) -> Result<NewVa
     }
 }
 
+/// Keep a dimension driving an imported mesh positive in both type and instance edits.
+pub(super) fn check_mesh_value(def: &ComponentDef, name: &str, value: &NewValue) -> Result<()> {
+    if let Some(mesh) = &def.mesh_sizing
+        && mesh.parameters.iter().flatten().any(|parameter| parameter == name)
+        && !matches!(value, NewValue::Number(n) if *n > 0.0)
+    {
+        return Err(EngineError::invalid(cc_core::component::PartError::MeshDimension(name.to_string()).to_string()));
+    }
+    Ok(())
+}
+
 /// Set a parameter of a component type (every element of the type follows)
 /// or the instance value of placed components (all of one component; the
 /// parameter must be an instance one). Values: numbers (meters, degrees),
@@ -377,19 +388,25 @@ impl Command for ComponentParamsSet {
         let p = s.project();
         match (&self.type_ref, self.elements.is_empty()) {
             (Some(r), true) => {
-                let (id, def) = def_of(p, r)?;
+                let (id, mut def) = def_of(p, r)?;
+                super::component_family::require_manual(&def, &self.name)?;
                 let Some(param) = def.param(&self.name) else {
                     return Err(EngineError::not_found(format!("no parameter '{}'", self.name)));
                 };
                 let v = new_value(p, param, &self.value)?;
+                check_mesh_value(&def, &self.name, &v)?;
+                if let Some(q) = def.params.iter_mut().find(|q| q.name == self.name) {
+                    match v {
+                        NewValue::Number(n) => q.value = n,
+                        NewValue::Text(t) => q.text = t,
+                    }
+                }
+                if !def.formulas.is_empty() {
+                    super::component_family::check_defaults(&def)?;
+                }
                 edit(s, t!("tx-modify-type"), |e| {
-                    if let Some(TypeData::Component { def, .. }) = e.type_mut(id).map(|t| &mut t.data)
-                        && let Some(q) = def.params.iter_mut().find(|q| q.name == self.name)
-                    {
-                        match &v {
-                            NewValue::Number(n) => q.value = *n,
-                            NewValue::Text(t) => q.text.clone_from(t),
-                        }
+                    if let Some(TypeData::Component { def: stored, .. }) = e.type_mut(id).map(|t| &mut t.data) {
+                        *stored = def;
                     }
                     Ok(())
                 })?;
@@ -408,7 +425,9 @@ impl Command for ComponentParamsSet {
                             self.name
                         )));
                     }
-                    changes.push((*id, new_value(p, param, &self.value)?));
+                    let value = new_value(p, param, &self.value)?;
+                    check_mesh_value(def, &self.name, &value)?;
+                    changes.push((*id, value));
                 }
                 edit(s, t!("tx-modify"), |e| {
                     for (id, v) in &changes {

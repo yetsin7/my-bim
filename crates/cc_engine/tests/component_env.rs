@@ -511,3 +511,263 @@ fn a_generic_component_starts_empty() {
     let got = s.execute("component_get", json!({"type": ty})).unwrap();
     assert!(got["def"]["items"].as_array().is_none_or(Vec::is_empty));
 }
+
+#[test]
+fn family_type_preview_and_variant_assignment_are_atomic() {
+    use cc_core::{ElementId, ElementTypeId};
+
+    let mut s = Session::default();
+    let bench = bench(&mut s)["id"].as_u64().unwrap();
+    let first = run(&mut s, "component_place", json!({"type":bench,"position":[0,0]}))["id"].as_u64().unwrap();
+    let second = run(&mut s, "component_place", json!({"type":bench,"position":[4,0]}))["id"].as_u64().unwrap();
+    run(&mut s, "elements_pin", json!({"ids":[second],"pinned":true}));
+    let depth = s.doc.undo_depth();
+    let preview = run(&mut s, "component_type_preview", json!({"type":bench,"values":{"Width":1.8}}));
+    assert!((f(&preview["size"][0]) - 1.8).abs() < 1e-9);
+    assert!(
+        preview["edges"].as_array().unwrap().iter().any(|edge| {
+            (f(&edge[0][0]) - f(&edge[1][0])).abs() < 1e-9 && (f(&edge[0][1]) - f(&edge[1][1])).abs() > 1e-3
+        }),
+        "a vertical edge appears in the axonometric view"
+    );
+    assert_eq!(preview["envelope"], false);
+    assert_eq!(s.doc.undo_depth(), depth);
+    let request =
+        |values, elements| json!({"type":bench,"create":true,"name":"Bench 180","values":values,"elements":elements});
+    assert_eq!(
+        fails(&mut s, "component_type_edit", request(json!({"Width":1.8}), json!([first, second]))),
+        ErrorCode::Rejected
+    );
+    assert_eq!(
+        fails(&mut s, "component_type_edit", request(json!({"Width":-1.0}), json!([first]))),
+        ErrorCode::InvalidArguments
+    );
+    assert_eq!(s.doc.undo_depth(), depth);
+    assert!(s.project().component_types().all(|t| t.name != "Bench 180"));
+    let made = run(&mut s, "component_type_edit", request(json!({"Width":1.8}), json!([first])));
+    let id = made["id"].as_u64().unwrap();
+    assert_eq!(made["assigned"], 1);
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    assert_eq!(s.project().element(ElementId(first)).unwrap().type_id, ElementTypeId(id));
+    assert_eq!(s.project().element(ElementId(second)).unwrap().type_id, ElementTypeId(bench));
+    let unchanged = run(&mut s, "component_type_preview", json!({"type":bench}));
+    assert!((f(&unchanged["size"][0]) - 1.2).abs() < 1e-9);
+    assert_eq!(
+        fails(&mut s, "component_type_edit", json!({"type":bench,"name":"BENCH 180"})),
+        ErrorCode::InvalidArguments
+    );
+    run(&mut s, "undo", json!({}));
+    assert_eq!(s.project().element(ElementId(first)).unwrap().type_id, ElementTypeId(bench));
+    assert!(s.project().element_type(ElementTypeId(id)).is_none());
+}
+
+#[test]
+fn family_variants_keep_independent_text_and_materials_in_shareable_files() {
+    use cc_core::{ElementTypeId, TypeData};
+
+    let mut s = Session::default();
+    let name = "Annotated box";
+    let created = run(
+        &mut s,
+        "component_create",
+        json!({
+            "name": name,
+            "def": {
+                "params": [{"name":"Label","kind":"Text","value":0.0,"text":"Original"},
+                           {"name":"Finish","kind":"Material","value":0.0,"text":""}],
+                "items": [{"name":"Body","shape":{"Box":{"x":"0","y":"0","z":"0","width":"1","depth":"1","height":"1"}}}]
+            }
+        }),
+    );
+    let base = created["id"].as_u64().unwrap();
+    let material = s.project().materials.first().unwrap().name.clone();
+    run(
+        &mut s,
+        "component_type_edit",
+        json!({
+            "type":base,"create":true,"name":"Labeled box","values":{"Label":"Variant","Finish":material}
+        }),
+    );
+    let file = cc_core::component_file::extract(s.project(), name).unwrap();
+    assert!(file.materials.iter().any(|m| m.name == material));
+    let restored = cc_core::component_file::from_ron(&cc_core::component_file::to_ron(&file).unwrap()).unwrap();
+    let mut ids = 1000..;
+    let (types, _) = cc_core::component_file::types_for(s.project(), &restored, || ids.next().unwrap());
+    for (tid, label, finish) in [(1000, "Original", ""), (1001, "Variant", material.as_str())] {
+        let ty = types.iter().find(|t| t.id == ElementTypeId(tid)).unwrap();
+        let TypeData::Component { def, .. } = &ty.data else { panic!("expected component") };
+        assert_eq!(def.param("Label").unwrap().text, label);
+        assert_eq!(def.param("Finish").unwrap().text, finish);
+    }
+}
+
+#[test]
+fn family_formulas_recompute_each_type_and_reject_invalid_shared_edits() {
+    let mut s = Session::default();
+    let source = run(
+        &mut s,
+        "component_create",
+        json!({
+            "name":"Formula bench",
+            "def":{
+                "params":[{"name":"Width","value":1.2},{"name":"Depth","value":0.40},{"name":"Height","value":0.30},
+                    {"name":"Inset","value":0.03,"instance":true}],
+                "items":[{"name":"Body","shape":{"Box":{
+                    "x":"0","y":"0","z":"0","width":"Width","depth":"Depth","height":"Height"
+                }}}]
+            }
+        }),
+    )["id"]
+        .clone();
+    let sibling = run(
+        &mut s,
+        "component_type_edit",
+        json!({
+            "type":source,"create":true,"name":"Narrow bench","values":{"Width":0.8}
+        }),
+    )["id"]
+        .clone();
+
+    let before = s.doc.undo_depth();
+    let draft = run(
+        &mut s,
+        "component_type_preview",
+        json!({
+            "type":source,"formulas":{"Depth":"Width / 2","Height":"Depth / 2"},"values":{"Width":1.6}
+        }),
+    );
+    assert_eq!(draft["calculated"]["Depth"], 0.8);
+    assert_eq!(draft["calculated"]["Height"], 0.4);
+    assert_eq!(s.doc.undo_depth(), before);
+
+    for formulas in
+        [json!({"Width":"Depth","Depth":"Width"}), json!({"Depth":"Inset * 2"}), json!({"Depth":"Width - 1"})]
+    {
+        assert_eq!(
+            fails(&mut s, "component_type_edit", json!({"type":source,"formulas":formulas})),
+            ErrorCode::InvalidArguments
+        );
+        assert_eq!(s.doc.undo_depth(), before);
+    }
+    run(
+        &mut s,
+        "component_type_edit",
+        json!({
+            "type":source,"formulas":{"Depth":"Width / 2","Height":"Depth / 2"}
+        }),
+    );
+    assert_eq!(s.doc.undo_depth(), before + 1);
+    for (tid, width, depth, height) in [(&source, 1.2, 0.6, 0.3), (&sibling, 0.8, 0.4, 0.2)] {
+        let preview = run(&mut s, "component_type_preview", json!({"type":tid}));
+        assert_eq!(preview["size"], json!([width, depth, height]));
+        assert_eq!(preview["calculated"]["Height"], height);
+    }
+
+    assert_eq!(
+        fails(&mut s, "component_params_set", json!({"type":source,"name":"Depth","value":0.7})),
+        ErrorCode::Rejected
+    );
+    run(&mut s, "component_param_set", json!({"type":source,"name":"Width","rename":"Span"}));
+    let component = run(&mut s, "component_get", json!({"type":sibling}));
+    assert_eq!(component["def"]["formulas"]["Depth"], "Span / 2");
+
+    let file = cc_core::component_file::extract(s.project(), "Formula bench").unwrap();
+    let restored = cc_core::component_file::from_ron(&cc_core::component_file::to_ron(&file).unwrap()).unwrap();
+    let mut ids = 5000..;
+    let (types, _) = cc_core::component_file::types_for(s.project(), &restored, || ids.next().unwrap());
+    for (ty, depth) in types.iter().zip([0.6, 0.4]) {
+        let cc_core::TypeData::Component { def, .. } = &ty.data else { panic!("expected family") };
+        assert_eq!(def.values(&Default::default())["Depth"], depth);
+    }
+
+    run(&mut s, "component_type_edit", json!({"type":source,"formulas":{"Depth":""}}));
+    for (tid, depth) in [(&source, 0.6), (&sibling, 0.4)] {
+        let preview = run(&mut s, "component_type_preview", json!({"type":tid}));
+        assert_eq!(preview["size"][1], depth, "clearing the formula keeps each result");
+        assert!(preview["calculated"].get("Depth").is_none());
+    }
+}
+
+#[test]
+fn family_dependencies_follow_formulas_and_planes_without_saving_drafts() {
+    let mut s = Session::default();
+    let ty = run(
+        &mut s,
+        "component_create",
+        json!({
+            "name":"Referenced bench",
+            "def":{
+                "params":[{"name":"Span","value":1.2},{"name":"Depth","value":0.40},{"name":"Height","value":0.30},
+                    {"name":"SpanExtra","value":0.7}],
+                "formulas":{"Depth":"Span / 2","Height":"Depth / 2"},
+                "ref_planes":[{"name":"Right","axis":"X","at":"Span + Depth"}],
+                "items":[
+                    {"name":"Bench body","shape":{"Box":{
+                        "x":"0","y":"0","z":"0","width":"Right","depth":"0.4","height":"Height"
+                    }}},
+                    {"name":"Unrelated piece","shape":{"Box":{
+                        "x":"0","y":"2","z":"0","width":"SpanExtra","depth":"0.4","height":"0.4"
+                    }}}
+                ]
+            }
+        }),
+    )["id"]
+        .clone();
+    run(&mut s, "component_dimension_add", json!({"type":ty,"view":"plan","from":"CenterX","to":"Right"}));
+    let before = s.doc.undo_depth();
+
+    let report = run(&mut s, "component_parameter_dependencies", json!({"type":ty,"parameter":"Span"}));
+    assert_eq!(report["outputs"], json!([{"name":"Depth","steps":1},{"name":"Height","steps":2}]));
+    assert_eq!(report["inputs"], json!([]));
+    let uses = report["uses"].as_array().unwrap();
+    assert!(uses.iter().any(|u| u["kind"] == "plane" && u["name"] == "Right"));
+    assert!(uses.iter().any(|u| u["kind"] == "dimension"));
+    let body = uses.iter().find(|u| u["name"] == "Bench body").unwrap();
+    assert_eq!(body["reads"], json!(["Height", "Right"]));
+    assert!(!uses.iter().any(|u| u["name"] == "Unrelated piece"));
+
+    let upstream = run(&mut s, "component_parameter_dependencies", json!({"type":ty,"parameter":"Height"}));
+    assert_eq!(upstream["inputs"], json!([{"name":"Depth","steps":1},{"name":"Span","steps":2}]));
+    let draft = run(
+        &mut s,
+        "component_parameter_dependencies",
+        json!({
+            "type":ty,"parameter":"Span","formulas":{"Depth":""}
+        }),
+    );
+    assert_eq!(draft["outputs"], json!([]));
+    let cycle = run(
+        &mut s,
+        "component_parameter_dependencies",
+        json!({
+            "type":ty,"parameter":"Depth","formulas":{"Depth":"Height"}
+        }),
+    );
+    assert_eq!(cycle["outputs"], json!([{"name":"Height","steps":1}]));
+    assert_eq!(s.doc.undo_depth(), before);
+    let persisted = run(&mut s, "component_get", json!({"type":ty}));
+    assert_eq!(persisted["def"]["formulas"]["Depth"], "Span / 2");
+}
+
+#[test]
+fn family_dependencies_trace_a_niche_depth_and_follow_its_parameter_rename() {
+    let mut s = Session::default();
+    let niche = run(
+        &mut s,
+        "component_create",
+        json!({
+            "name":"Formula recess",
+            "def":{"kind":"Niche","params":[{"name":"Recess","value":0.2}],
+                "opening":{"width":"1.0","height":"1.2","depth":"Recess"}}
+        }),
+    )["id"]
+        .clone();
+    let target = json!({"type":niche,"parameter":"Recess"});
+    let report = run(&mut s, "component_parameter_dependencies", target);
+    assert_eq!(report["uses"], json!([{"kind":"opening","name":"","reads":["Recess"]}]));
+    run(&mut s, "component_param_set", json!({"type":niche,"name":"Recess","rename":"Pocket"}));
+    let def = run(&mut s, "component_get", json!({"type":niche}));
+    assert_eq!(def["def"]["opening"]["depth"], "Pocket");
+    let report = run(&mut s, "component_parameter_dependencies", json!({"type":niche,"parameter":"Pocket"}));
+    assert_eq!(report["uses"][0]["reads"], json!(["Pocket"]));
+}

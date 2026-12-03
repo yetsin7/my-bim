@@ -52,6 +52,7 @@ pub enum UiCommand {
     ImportGltf,
     ExportIfc,
     ExportPdf,
+    ExportPdfSet,
     ExportSvg,
     ExportImage,
     ExportDxf,
@@ -70,6 +71,8 @@ pub enum UiCommand {
     ComponentLibrary,
     /// Open the component modeling environment on the selected component.
     EditComponent,
+    FamilyTypes,
+    FamilyNewType,
     /// Environment tools and actions.
     CompExtrusion,
     CompRevolution,
@@ -117,7 +120,9 @@ pub enum UiCommand {
     /// Place a picture on a title block.
     TbImage,
     Select,
+    FilterSelection,
     SelectInstances,
+    SelectProjectInstances,
     ColumnsAtGrids,
     /// Opens the Grid Frame dialog.
     GridFrame,
@@ -234,6 +239,7 @@ pub enum UiCommand {
     Schedule,
     Sheet,
     ZoomFit,
+    ZoomSelection,
     /// Close every view tab but the active one.
     CloseInactiveViews,
     VisibilityGraphics,
@@ -335,6 +341,7 @@ impl UiCommand {
             ImportGltf,
             ExportIfc,
             ExportPdf,
+            ExportPdfSet,
             ExportSvg,
             ExportImage,
             ExportDxf,
@@ -346,7 +353,18 @@ impl UiCommand {
             Default3D,
         ];
         all.extend(PLACED.map(Place));
-        all.extend([NewComponent, LoadComponent, ComponentLibrary, EditComponent, Select, SelectInstances]);
+        all.extend([
+            NewComponent,
+            LoadComponent,
+            ComponentLibrary,
+            EditComponent,
+            FamilyTypes,
+            FamilyNewType,
+            Select,
+            FilterSelection,
+            SelectInstances,
+            SelectProjectInstances,
+        ]);
         all.extend([
             CompExtrusion,
             CompRevolution,
@@ -465,6 +483,7 @@ impl UiCommand {
             Schedule,
             Sheet,
             ZoomFit,
+            ZoomSelection,
             CloseInactiveViews,
             VisibilityGraphics,
             ViewFilters,
@@ -527,7 +546,7 @@ impl UiCommand {
             SaveAs => Icon::SaveAs,
             CloseProject => Icon::CloseProject,
             ExportIfc => Icon::Export,
-            ExportPdf | ExportSvg | Sheet => Icon::Sheet,
+            ExportPdf | ExportPdfSet | ExportSvg | Sheet => Icon::Sheet,
             ExportImage => Icon::Image,
             ExportDxf => Icon::CadImport,
             ImportCad => Icon::CadImport,
@@ -540,6 +559,8 @@ impl UiCommand {
             Default3D | New3D => Icon::View3D,
             Place(category) | StructurePlace(category, _) => category_icon(category),
             NewComponent | LoadComponent | EditComponent => Icon::Component,
+            FamilyTypes => Icon::TagTypes,
+            FamilyNewType => Icon::MatchType,
             CompExtrusion => Icon::Extrusion,
             CompRevolution => Icon::Revolution,
             CompSweep => Icon::Sweep,
@@ -574,7 +595,8 @@ impl UiCommand {
             TbImage => Icon::Image,
             ComponentLibrary => Icon::Library,
             Select => Icon::Select,
-            SelectInstances => Icon::SelectInstances,
+            FilterSelection => Icon::Filter,
+            SelectInstances | SelectProjectInstances => Icon::SelectInstances,
             ColumnsAtGrids => Icon::ColumnsAtGrids,
             GridFrame => Icon::GridFrame,
             SteelBuilding => Icon::SteelBuilding,
@@ -672,7 +694,7 @@ impl UiCommand {
             Legend => Icon::Legend,
             DraftingView => Icon::DraftingView,
             Schedule => Icon::Schedule,
-            ZoomFit => Icon::ZoomFit,
+            ZoomFit | ZoomSelection => Icon::ZoomFit,
             CloseInactiveViews => Icon::CloseViews,
             VisibilityGraphics => Icon::Visibility,
             ViewFilters => Icon::Filter,
@@ -730,7 +752,7 @@ impl UiCommand {
             ImportIfc | ImportCad | ImportImage | ImportSkp | ImportObj | ImportGltf | LoadComponent => {
                 Some(Badge::Import)
             }
-            ExportPdf | ExportSvg | ExportImage | ExportDxf | AnalyticalExport => Some(Badge::Export),
+            ExportPdf | ExportPdfSet | ExportSvg | ExportImage | ExportDxf | AnalyticalExport => Some(Badge::Export),
             Delete | DetachTop | RemovePaint | ResetWallProfile => Some(Badge::Remove),
             _ => None,
         }
@@ -754,6 +776,7 @@ impl UiCommand {
             ImportGltf => t!("action-import-gltf"),
             ExportIfc => t!("action-export-ifc"),
             ExportPdf => t!("action-export-pdf"),
+            ExportPdfSet => t!("action-export-pdf-set"),
             ExportSvg => t!("action-export-svg"),
             ExportImage => t!("action-export-image"),
             ExportDxf => t!("action-export-dxf"),
@@ -766,6 +789,8 @@ impl UiCommand {
             Place(category) | StructurePlace(category, _) => place_label(category),
             NewComponent => t!("action-new-component"),
             EditComponent => t!("action-edit-component"),
+            FamilyTypes => t!("action-family-types"),
+            FamilyNewType => t!("action-family-new-type"),
             CompExtrusion => t!("comp-env-extrusion"),
             CompRevolution => t!("comp-env-revolution"),
             CompSweep => t!("comp-env-sweep"),
@@ -803,7 +828,9 @@ impl UiCommand {
             LoadComponent => t!("action-load-component"),
             ComponentLibrary => t!("action-component-library"),
             Select => t!("tool-select"),
+            FilterSelection => t!("action-filter-selection"),
             SelectInstances => t!("action-select-instances"),
+            SelectProjectInstances => t!("action-select-project-instances"),
             ColumnsAtGrids => t!("action-columns-at-grids"),
             GridFrame => t!("action-grid-frame"),
             SteelBuilding => t!("action-steel-building"),
@@ -906,6 +933,7 @@ impl UiCommand {
             Schedule => t!("view-new-schedule"),
             Sheet => t!("view-new-sheet"),
             ZoomFit => t!("action-zoom-fit"),
+            ZoomSelection => t!("action-zoom-selection"),
             CloseInactiveViews => t!("action-close-inactive-views"),
             VisibilityGraphics => t!("action-visibility-graphics"),
             ViewFilters => t!("action-view-filters"),
@@ -979,6 +1007,7 @@ impl UiCommand {
             ImportGltf => t!("cmd-desc-import-gltf"),
             ExportIfc => t!("cmd-desc-export-ifc"),
             ExportPdf => t!("cmd-desc-export-pdf"),
+            ExportPdfSet => t!("cmd-desc-export-pdf-set"),
             ExportSvg => t!("cmd-desc-export-svg"),
             ExportImage => t!("cmd-desc-export-image"),
             ExportDxf => t!("cmd-desc-export-dxf"),
@@ -991,6 +1020,8 @@ impl UiCommand {
             Place(category) | StructurePlace(category, _) => place_description(category),
             NewComponent => t!("cmd-desc-new-component"),
             EditComponent => t!("cmd-desc-edit-component"),
+            FamilyTypes => t!("cmd-desc-family-types"),
+            FamilyNewType => t!("cmd-desc-family-new-type"),
             CompExtrusion => t!("cmd-desc-comp-extrusion"),
             CompRevolution => t!("cmd-desc-comp-revolution"),
             CompSweep => t!("cmd-desc-comp-sweep"),
@@ -1028,7 +1059,9 @@ impl UiCommand {
             LoadComponent => t!("cmd-desc-load-component"),
             ComponentLibrary => t!("cmd-desc-component-library"),
             Select => t!("cmd-desc-select"),
+            FilterSelection => t!("cmd-desc-filter-selection"),
             SelectInstances => t!("cmd-desc-select-instances"),
+            SelectProjectInstances => t!("cmd-desc-select-project-instances"),
             ColumnsAtGrids => t!("cmd-desc-columns-at-grids"),
             GridFrame => t!("cmd-desc-grid-frame"),
             SteelBuilding => t!("cmd-desc-steel-building"),
@@ -1147,6 +1180,7 @@ impl UiCommand {
             Schedule => t!("cmd-desc-schedule"),
             Sheet => t!("cmd-desc-sheet"),
             ZoomFit => t!("cmd-desc-zoom-fit"),
+            ZoomSelection => t!("cmd-desc-zoom-selection"),
             CloseInactiveViews => t!("cmd-desc-close-inactive-views"),
             VisibilityGraphics => t!("cmd-desc-visibility-graphics"),
             ViewFilters => t!("cmd-desc-view-filters"),
@@ -1252,6 +1286,7 @@ impl UiCommand {
             PlaceDeviceOf(cc_core::DeviceKind::AirTerminal) => "AT",
             PlaceDeviceOf(cc_core::DeviceKind::DataOutlet) => "DO",
             Select => "MD",
+            FilterSelection => "FS",
             SelectInstances => "SA",
             Group => "GP",
             Measure => "ME",
@@ -1284,6 +1319,7 @@ impl UiCommand {
             MatchType => "MA",
             Section => "CT",
             ZoomFit => "ZE",
+            ZoomSelection => "ZS",
             VisibilityGraphics => "VG",
             HideInView => "EH",
             TempHide => "HH",
@@ -1316,9 +1352,12 @@ impl UiCommand {
             ImportGltf => "gltf_import",
             ExportIfc => "ifc_export",
             ExportPdf | ExportSvg => "sheet_export",
+            ExportPdfSet => "sheets_export_pdf",
             ExportImage | ExportDxf => "view_export",
             Undo => "undo",
-            SelectInstances => "elements_list",
+            FilterSelection => "elements_filter_selection",
+            ZoomSelection => "view_selection_bounds",
+            SelectInstances | SelectProjectInstances => "elements_find_instances",
             ColumnsAtGrids => "columns_at_grids",
             GridFrame => "grid_frame_create",
             SteelBuilding => "steel_building_create",
@@ -1386,6 +1425,7 @@ impl UiCommand {
             Place(_) => "component_place",
             NewComponent => "component_create",
             EditComponent => "component_get",
+            FamilyTypes | FamilyNewType => "component_type_edit",
             CompExtrusion | CompRevolution | CompSweep | CompBlend => "component_piece_add",
             CompRefPlane => "component_ref_plane_add",
             CompDimension => "component_dimension_add",
@@ -1550,6 +1590,9 @@ impl UiCommand {
                 Some(t!("why-sheet-title-block"))
             }
             ExportPdf | ExportSvg if actions::active_sheet(state).is_none() => Some(t!("hint-export-sheet")),
+            ExportPdfSet if !project.views.values().any(|v| matches!(v.kind, cc_core::ViewKind::Sheet { .. })) => {
+                Some(t!("export-sheets-empty"))
+            }
             ExportImage if actions::image_view(state).is_none() => Some(t!("hint-export-image")),
             ExportDxf if actions::image_view(state).is_none() => Some(t!("hint-export-dxf")),
             ImportCad | ImportImage | DetailLine | FilledRegion | MaskingRegion | DetailComponent
@@ -1595,7 +1638,16 @@ impl UiCommand {
             Move | CopyElements | Rotate | MirrorPick | MirrorDraw | Array if !has_sel && !self.selected(state) => {
                 Some(t!("msg-select-first"))
             }
-            Pin | Unpin | Delete | Cut | ClipboardCopy | SelectInstances if !has_sel => Some(t!("msg-select-first")),
+            FilterSelection | SelectInstances | SelectProjectInstances
+                if state.sketch.is_some() || state.component_env.is_some() =>
+            {
+                Some(t!("why-selection-edit-context"))
+            }
+            Pin | Unpin | Delete | Cut | ClipboardCopy | FilterSelection | SelectInstances | SelectProjectInstances
+                if !has_sel =>
+            {
+                Some(t!("msg-select-first"))
+            }
             SelectInstances if state.active_view.is_none() => Some(t!("why-no-view")),
             Group if state.selection.len() < 2 => Some(t!("msg-group-two")),
             ColumnsAtGrids | GridFrame if crate::actions::grids_for(state).len() < 2 => Some(t!("msg-grids-two")),
@@ -1649,6 +1701,8 @@ impl UiCommand {
             FloorPlan | CeilingPlan if project.levels.is_empty() => Some(t!("why-no-levels")),
             Elevations if project.views_of(ViewCategory::Elevation).next().is_none() => Some(t!("why-no-elevations")),
             ZoomFit | Measure if state.active_view.is_none() => Some(t!("why-no-view")),
+            ZoomSelection if !has_sel => Some(t!("msg-select-first")),
+            ZoomSelection if graphics_view(state).is_none() => Some(t!("why-no-graphics-view")),
             CloseInactiveViews if state.open_tabs <= 1 => Some(t!("why-one-view-open")),
             VisibilityGraphics | OverrideGraphics | HideInView | TempHide | TempIsolate | TempHideCategory
             | TempIsolateCategory | TempReset | TempPermanent
@@ -1666,7 +1720,7 @@ impl UiCommand {
             }
             Demolish if phase_view(state).is_none() => Some(t!("why-no-phase-view")),
             SunSettings if !active_view_is(state, |v| v.kind.takes_sun()) => Some(t!("why-sun-view")),
-            Render if !active_view_is(state, |v| v.kind.takes_render()) => Some(t!("why-render-view")),
+            Render if crate::render_ui::preferred_view(state).is_none() => Some(t!("why-render-view")),
             ActiveOption if state.project().option_sets.is_empty() => Some(t!("why-no-option-sets")),
             Paint | RemovePaint if !crate::modify3d::active_3d(state) => Some(t!("why-paint-3d")),
             Paint if state.project().materials.is_empty() => Some(t!("why-no-materials")),
@@ -1675,6 +1729,9 @@ impl UiCommand {
                 Some(t!("msg-plan-only"))
             }
             MacroRun if state.session.is_recording() => Some(t!("why-recording")),
+            FamilyTypes | FamilyNewType if crate::family_types::target(state).is_none() => {
+                Some(t!("why-select-component"))
+            }
             EditComponent if crate::component_env::target_type(state).is_none() => Some(t!("why-select-component")),
             CompExtrusion | CompRevolution | CompSweep | CompBlend | CompRefPlane | CompDimension | CompEqual
             | CompConnector | CompSaveFile | CompFinish | CompCancel
@@ -1986,6 +2043,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         ImportGltf => crate::obj_ui::import_gltf(state),
         ExportIfc => actions::export_ifc(state),
         ExportPdf => actions::export_sheet(state, actions::SheetFormat::Pdf),
+        ExportPdfSet => actions::export_pdf_set(state),
         ExportSvg => actions::export_sheet(state, actions::SheetFormat::Svg),
         ExportImage => actions::export_image(state),
         ExportDxf => actions::export_dxf(state),
@@ -2018,6 +2076,11 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         EditComponent => {
             if let Some(t) = crate::component_env::target_type(state) {
                 crate::component_env::open(state, t);
+            }
+        }
+        FamilyTypes | FamilyNewType => {
+            if let Some(id) = crate::family_types::target(state) {
+                crate::family_types::open(state, id, command == FamilyNewType);
             }
         }
         CompExtrusion => crate::component_sketch::start(state, crate::component_sketch::PieceKind::Extrusion),
@@ -2073,7 +2136,13 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         TbLines => crate::title_block_env::start_lines(state),
         TbText => crate::component_env::set_tool(state, crate::component_env::EnvTool::SheetText),
         TbImage => crate::title_block_env::pick_image(state),
-        SelectInstances => crate::actions::select_instances(state),
+        FilterSelection => crate::selection_filter::open(state),
+        SelectInstances => {
+            if let Some(view) = state.active_view {
+                actions::select_instances(state, Some(view));
+            }
+        }
+        SelectProjectInstances => actions::select_instances(state, None),
         Group => crate::actions::group_selection(state),
         ColumnsAtGrids => crate::actions::columns_at_grids(state),
         GridFrame => crate::grid_frame_ui::open(state),
@@ -2270,6 +2339,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
             actions::new_sheet(state);
         }
         ZoomFit => crate::app::zoom_fit(state),
+        ZoomSelection => crate::app::zoom_selection(state),
         CloseInactiveViews => state.close_others_than = state.active_view,
         VisibilityGraphics => {
             if let Some(view) = graphics_view(state) {

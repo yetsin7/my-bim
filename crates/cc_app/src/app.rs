@@ -168,6 +168,30 @@ pub fn zoom_fit(state: &mut AppState) {
     }
 }
 
+/// Frame the selected elements that are visible in the active view.
+pub fn zoom_selection(state: &mut AppState) {
+    use cc_engine::commands::query::{SelectionBounds, ViewSelectionBounds};
+    let Some(view) = state.active_view else { return };
+    let ids = state.selection.iter().map(|id| id.0).collect();
+    let command = ViewSelectionBounds { view: cc_engine::Ref::Id(view.0), ids };
+    let Some(out) = crate::actions::run_command(state, command) else { return };
+    match serde_json::from_value::<Option<SelectionBounds>>(out) {
+        Ok(Some(SelectionBounds::Drawing { min, max })) => {
+            let bounds = (glam::DVec2::from_array(min), glam::DVec2::from_array(max));
+            state.view2d.entry(view).or_default().request_selection_fit(bounds);
+        }
+        Ok(Some(SelectionBounds::Model { min, max })) => {
+            let Some(cc_core::ViewKind::ThreeD { camera, .. }) = state.project().view(view).map(|v| &v.kind) else {
+                return;
+            };
+            let camera = *camera;
+            let bounds = (glam::DVec3::from_array(min), glam::DVec3::from_array(max));
+            state.view3d.entry(view).or_insert_with(|| view3d::View3DState::new(camera)).request_selection_fit(bounds);
+        }
+        Ok(None) | Err(_) => state.message = crate::t!("msg-selection-not-visible"),
+    }
+}
+
 struct Tabs<'a> {
     state: &'a mut AppState,
     render_state: Option<&'a egui_wgpu::RenderState>,

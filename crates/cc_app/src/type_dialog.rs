@@ -53,6 +53,9 @@ pub fn show(ctx: &Context, state: &mut AppState) {
         ctx,
         |ui| {
             header(ui, state, &ty);
+            if matches!(ty.data, TypeData::Component { .. }) && ui.button(t!("action-family-types")).clicked() {
+                crate::family_types::open(state, ty.id, false);
+            }
             ui.add_space(6.0);
             ui.label(theme::muted(t!("type-parameters")).size(12.0));
             egui::Frame::new().stroke(egui::Stroke::new(1.0, PALETTE.border)).show(ui, |ui| {
@@ -225,6 +228,7 @@ fn component_parameters(ui: &mut Ui, state: &mut AppState, ty: &ElementType) {
         }
     });
     let materials: Vec<String> = state.project().materials.iter().map(|m| m.name.clone()).collect();
+    let (calculated, _) = def.resolve_formulas();
     section(ui, "type-comp-params", t!("comp-params"), |ui| {
         for (i, p) in def.params.iter().enumerate() {
             let label = if p.instance {
@@ -232,6 +236,13 @@ fn component_parameters(ui: &mut Ui, state: &mut AppState, ty: &ElementType) {
             } else {
                 p.display().to_string()
             };
+            if let Some(value) = calculated.get(&p.name) {
+                row(ui, &label, |ui| {
+                    ui.label(crate::family_types::formula_value(p.kind, *value))
+                        .on_hover_text(def.formulas.get(&p.name).map_or("", String::as_str));
+                });
+                continue;
+            }
             let (r, changed) =
                 row(ui, &label, |ui| crate::properties::param_editor(ui, p, p.value, &p.text, &materials));
             if let Some(value) = changed {

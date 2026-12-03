@@ -1,10 +1,10 @@
 use crate::{Drawing2D, LineStyle};
 use cc_core::tag::TagSymbol;
 use cc_core::view_mark::{MarkArrow, MarkStyle};
-use cc_core::{DetailLevel, ElementId, ElementKind, LevelId, Project, TypeData, ViewId, ViewKind, VisualStyle};
+use cc_core::{DetailLevel, ElementId, ElementKind, LevelId, Project, TypeData, View, ViewKind, VisualStyle};
 use cc_geom::{Column, MeshPlan, ModelGeometry, PlanCover, WallGeom, polygon};
 use glam::{DVec2, DVec3};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{PI, TAU};
 
 pub(crate) use crate::cut::POCHE;
@@ -81,18 +81,17 @@ pub fn plan_of(
     scale: u32,
     drawn: (DetailLevel, VisualStyle),
 ) -> Drawing2D {
-    plan_drawing(project, geom, level, cut_height, (ceiling, structural), (scale, &BTreeMap::new()), drawn)
+    plan_drawing(project, geom, level, cut_height, (ceiling, structural), (scale, None), drawn)
 }
 
-/// [`plan_of`] with the elevation markers moved by `marks` (a plan's
-/// [`cc_core::View::mark_offsets`]).
+/// [`plan_of`] with the plan's own elevation markers and offsets.
 pub(crate) fn plan_drawing(
     project: &Project,
     geom: &ModelGeometry,
     level: LevelId,
     cut_height: f64,
     (ceiling, structural): (bool, bool),
-    (scale, marks): (u32, &BTreeMap<ViewId, DVec2>),
+    (scale, view): (u32, Option<&View>),
     (detail, style): (DetailLevel, VisualStyle),
 ) -> Drawing2D {
     let shown = |e: &cc_core::Element| !structural || is_structural(e);
@@ -199,12 +198,13 @@ pub(crate) fn plan_drawing(
         let (lo, hi) = grid_ends
             .flatten()
             .fold((DVec2::new(lo.x, lo.y), DVec2::new(hi.x, hi.y)), |(lo, hi), p| (lo.min(p), hi.max(p)));
-        for v in project.views.values() {
-            // A detail view of an elevation is drawn as a callout in it, not here.
-            if let ViewKind::Elevation { direction } = v.kind
-                && !v.is_detail()
-            {
-                let offset = marks.get(&v.id).copied().filter(|o| o.is_finite()).unwrap_or(DVec2::ZERO);
+        for v in projected_marks(project, view, |v| matches!(v.kind, ViewKind::Elevation { .. })) {
+            if let ViewKind::Elevation { direction } = v.kind {
+                let offset = view
+                    .and_then(|plan| plan.mark_offsets.get(&v.id).or_else(|| plan.mark_offsets.get(&marker_key(v))))
+                    .copied()
+                    .filter(|o| o.is_finite())
+                    .unwrap_or(DVec2::ZERO);
                 elevation_mark(&mut d, project, v, (lo, hi), direction.look(), (scale, offset));
             }
         }
@@ -1295,18 +1295,54 @@ fn ceiling_grid(d: &mut Drawing2D, boundary: &[DVec2], id: cc_core::ElementId) {
 
 /// The marks of every section in a plan at 1:`scale`, as their mark types
 /// say, each listed in `d.sections` to be picked, moved and flipped.
-pub(crate) fn section_marks(d: &mut Drawing2D, project: &Project, scale: u32) {
-    for v in project.views.values() {
-        // A detail view of a section is drawn as a callout in it, not here.
+pub(crate) fn section_marks(d: &mut Drawing2D, project: &Project, plan: &View) {
+    for v in projected_marks(project, Some(plan), |v| matches!(v.kind, ViewKind::Section { .. })) {
         if let ViewKind::Section { start, end, depth, segments } = v.kind
-            && !v.is_detail()
             && let Some(style) = project.mark_style(v)
         {
             let fields = MarkFields::of(project, v);
-            let handle = section_mark(d, project, (start, end), (depth, segments), scale, (&style, &fields));
+            let handle = section_mark(d, project, (start, end), (depth, segments), plan.scale, (&style, &fields));
             d.sections.push(crate::SectionHandle { view: v.id, ..handle });
         }
     }
+}
+
+fn marker_key(view: &View) -> cc_core::ViewId {
+    view.mark_group.unwrap_or(view.id)
+}
+
+/// Draw one marker per projection group. A placed plan prefers its own sheet's
+/// version; other plans use the original or the oldest surviving copy.
+fn projected_marks<'a>(
+    project: &'a Project,
+    plan: Option<&View>,
+    is_projection: impl Fn(&View) -> bool,
+) -> impl Iterator<Item = &'a View> {
+    let neighbors: BTreeSet<_> = plan
+        .and_then(|plan| {
+            project.views.values().find_map(|sheet| match &sheet.kind {
+                ViewKind::Sheet { viewports, .. } if viewports.iter().any(|vp| vp.view == plan.id) => Some(viewports),
+                _ => None,
+            })
+        })
+        .into_iter()
+        .flatten()
+        .map(|vp| vp.view)
+        .collect();
+    let priority = |view: &View| (!neighbors.contains(&view.id), view.mark_group.is_some(), view.id);
+    let mut targets = BTreeMap::new();
+    for view in project.views.values().filter(|v| is_projection(v) && !v.is_detail()) {
+        // A copied callout whose parent was on a different sheet keeps its
+        // crop but has no new mark on unrelated plans.
+        if view.mark_group.and_then(|id| project.view(id)).is_some_and(View::is_detail) {
+            continue;
+        }
+        let target = targets.entry(marker_key(view)).or_insert(view);
+        if priority(view) < priority(target) {
+            *target = view;
+        }
+    }
+    targets.into_values()
 }
 
 /// What a section head shows: the drawing's number on its sheet and the

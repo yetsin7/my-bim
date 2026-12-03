@@ -778,8 +778,36 @@ impl WindowOperation {
 }
 
 impl HostOpening {
-    pub fn expressions_mut(&mut self) -> [&mut String; 3] {
-        [&mut self.width, &mut self.height, &mut self.sill]
+    pub fn expressions_mut(&mut self) -> [&mut String; 4] {
+        [&mut self.width, &mut self.height, &mut self.sill, &mut self.depth]
+    }
+}
+
+/// Names of the dimension parameters of an imported mesh and its original
+/// extents in meters. Each axis scales about the family's insertion origin.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MeshSizing {
+    pub base_min: [f64; 3],
+    pub base_max: [f64; 3],
+    pub parameters: [Option<String>; 3],
+}
+
+impl MeshSizing {
+    pub fn scale(&self, lookup: impl Fn(&str) -> Option<f64>) -> Result<DVec3, PartError> {
+        let mut factors = [1.0; 3];
+        for (axis, name) in self.parameters.iter().enumerate() {
+            let Some(name) = name else { continue };
+            let base = self.base_max[axis] - self.base_min[axis];
+            let Some(value) = lookup(name).filter(|value| value.is_finite() && *value > 0.0) else {
+                return Err(PartError::MeshDimension(name.clone()));
+            };
+            let factor = value / base;
+            if !base.is_finite() || base <= 0.0 || !factor.is_finite() || factor <= 0.0 {
+                return Err(PartError::MeshDimension(name.clone()));
+            }
+            factors[axis] = factor;
+        }
+        Ok(DVec3::from_array(factors))
     }
 }
 
@@ -789,8 +817,14 @@ pub struct ComponentDef {
     pub kind: ComponentKind,
     #[serde(default)]
     pub params: Vec<ComponentParam>,
+    /// Derived numeric type parameters, shared by every type of the family.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub formulas: BTreeMap<String, String>,
     #[serde(default)]
     pub items: Vec<ComponentItem>,
+    /// Optional dimension parameters that resize mesh pieces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh_sizing: Option<MeshSizing>,
     /// IFC class of objects imported from IFC, written back on export.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ifc: Option<IfcClass>,
@@ -875,6 +909,8 @@ pub enum PartError {
     },
     /// A size is zero or negative, or a profile has fewer than 3 points.
     Degenerate,
+    /// A mesh axis has an invalid size parameter.
+    MeshDimension(String),
     /// A script piece failed (its last pieces that worked may still be shown).
     Script(String),
 }
@@ -884,6 +920,7 @@ impl std::fmt::Display for PartError {
         match self {
             PartError::Expr { field, error } => write!(f, "{field}: {error}"),
             PartError::Degenerate => write!(f, "zero or negative size"),
+            PartError::MeshDimension(name) => write!(f, "{name}: mesh dimension must be a finite positive length"),
             PartError::Script(message) => write!(f, "script: {message}"),
         }
     }
@@ -893,6 +930,16 @@ impl std::fmt::Display for PartError {
 const CYLINDER_SEGMENTS: usize = 24;
 
 impl ComponentDef {
+    /// The default scale of this type, validating each bound length.
+    pub fn default_mesh_scale(&self) -> Result<DVec3, PartError> {
+        self.mesh_sizing.as_ref().map_or(Ok(DVec3::ONE), |sizing| {
+            let values = self.values(&BTreeMap::new());
+            sizing.scale(|name| {
+                self.param(name).filter(|p| p.kind == ParamKind::Length).and_then(|_| values.get(name)).copied()
+            })
+        })
+    }
+
     pub fn param(&self, name: &str) -> Option<&ComponentParam> {
         self.params.iter().find(|p| p.name == name)
     }
@@ -901,14 +948,91 @@ impl ComponentDef {
     /// `overrides` applied (only to instance parameters; non-finite
     /// overrides are ignored). Text parameters are left out.
     pub fn values(&self, overrides: &BTreeMap<String, f64>) -> BTreeMap<String, f64> {
-        self.params
+        let mut values: BTreeMap<_, _> = self
+            .params
             .iter()
             .filter(|p| !p.kind.is_text())
             .map(|p| {
                 let v = overrides.get(&p.name).copied().filter(|v| p.instance && v.is_finite()).unwrap_or(p.value);
                 (p.name.clone(), v)
             })
-            .collect()
+            .collect();
+        if !self.formulas.is_empty() {
+            values.extend(self.resolve_formulas().0);
+        }
+        values
+    }
+
+    /// Whether this parameter can be driven by a family formula.
+    pub fn can_use_formula(&self, name: &str) -> bool {
+        self.param(name).is_some_and(|p| ParamKind::ALL.contains(&p.kind) && !p.instance && !p.from_script)
+    }
+
+    /// Computed type parameters and any unusable formulas. A damaged definition
+    /// can still draw with its stored defaults until repaired.
+    pub fn resolve_formulas(&self) -> (BTreeMap<String, f64>, BTreeMap<String, String>) {
+        const MAX_FORMULAS: usize = 64;
+
+        let mut calculated = BTreeMap::new();
+        let mut errors = BTreeMap::new();
+        if self.formulas.is_empty() {
+            return (calculated, errors);
+        }
+        let inputs: BTreeMap<&str, f64> = self
+            .params
+            .iter()
+            .filter(|p| !p.kind.is_text() && !p.instance && !self.formulas.contains_key(&p.name))
+            .map(|p| (p.name.as_str(), p.value))
+            .collect();
+        let mut pending = Vec::new();
+        for (i, (name, text)) in self.formulas.iter().enumerate() {
+            let problem = if i >= MAX_FORMULAS {
+                Some("too many formulas".into())
+            } else if !self.can_use_formula(name) {
+                Some("a formula needs a numeric type parameter".into())
+            } else if text.len() > expr::MAX_LEN {
+                Some(expr::ExprError::TooLong.to_string())
+            } else {
+                expr::names(text)
+                    .into_iter()
+                    .find(|key| !inputs.contains_key(key.as_str()) && !self.formulas.contains_key(key))
+                    .map(|key| format!("'{key}' must be a numeric type parameter"))
+            };
+            if let Some(problem) = problem {
+                errors.insert(name.clone(), problem);
+            } else {
+                pending.push((name, text));
+            }
+        }
+        while !pending.is_empty() {
+            let before = pending.len();
+            pending.retain(|(name, text)| {
+                let lookup = |key: &str| calculated.get(key).or_else(|| inputs.get(key)).copied();
+                match expr::eval(text, &lookup) {
+                    Ok(value) => {
+                        calculated.insert((*name).clone(), value);
+                        false
+                    }
+                    Err(expr::ExprError::UnknownName(_)) => true,
+                    Err(error) => {
+                        errors.insert((*name).clone(), error.to_string());
+                        false
+                    }
+                }
+            });
+            if pending.len() == before {
+                break;
+            }
+        }
+        for (name, text) in pending {
+            let missing = expr::names(text).into_iter().find(|key| errors.contains_key(key));
+            let problem = missing.map_or_else(
+                || "circular formula dependency".into(),
+                |key| format!("depends on the invalid formula '{key}'"),
+            );
+            errors.insert(name.clone(), problem);
+        }
+        (calculated, errors)
     }
 
     /// Text, choice and material values with instance `overrides` applied
@@ -1029,6 +1153,7 @@ impl ComponentDef {
     pub fn resolve_with(&self, ctx: &ResolveCtx) -> (Vec<ComponentPart>, Vec<(usize, PartError)>) {
         let scope = self.scope(ctx.overrides, ctx.extra);
         let lookup = |name: &str| scope.get(name);
+        let mesh_scale = self.mesh_sizing.as_ref().map(|sizing| sizing.scale(lookup));
         let mut parts = Vec::new();
         let mut errors = Vec::new();
         let mut input = None;
@@ -1053,7 +1178,25 @@ impl ComponentDef {
                 }
                 continue;
             }
-            match resolve_item(item, &lookup) {
+            let resolved = resolve_item(item, &lookup).and_then(|mut mesh| {
+                if matches!(item.shape, ComponentShape::Mesh { .. })
+                    && let Some(scale) = &mesh_scale
+                {
+                    let scale = *scale.as_ref().map_err(Clone::clone)?;
+                    if scale != DVec3::ONE {
+                        for p in &mut mesh.0 {
+                            *p *= scale.truncate();
+                        }
+                        mesh.1 *= scale.z;
+                        mesh.2 *= scale.z;
+                        for p in mesh.3.iter_mut().flatten() {
+                            *p *= scale;
+                        }
+                    }
+                }
+                Ok(mesh)
+            });
+            match resolved {
                 Ok(r) => parts.push(part(i, item, r)),
                 Err(e) => errors.push((i, e)),
             }
@@ -1077,6 +1220,19 @@ impl ComponentDef {
         for p in &mut self.params {
             if p.name == old {
                 p.name = new.to_string();
+            }
+        }
+        if let Some(formula) = self.formulas.remove(old) {
+            self.formulas.insert(new.to_string(), formula);
+        }
+        for formula in self.formulas.values_mut() {
+            *formula = replace_name(formula, old, new);
+        }
+        if let Some(sizing) = &mut self.mesh_sizing {
+            for name in sizing.parameters.iter_mut().flatten() {
+                if name == old {
+                    *name = new.to_string();
+                }
             }
         }
         for p in &mut self.ref_planes {

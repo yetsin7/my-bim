@@ -4,7 +4,7 @@
 
   Per-machine install under Program Files\ConstructCraft with constructcraft.exe,
   ccad.exe, the documents and the sample project; a Start menu shortcut; the
-  .ccad extension opens with ConstructCraft; an optional feature adds the folder
+  .misp and .ccad extensions open with ConstructCraft; an optional feature adds the folder
   to the system PATH so `ccad` runs from any terminal. Newer versions replace
   older ones (the UpgradeCode below must never change).
 
@@ -50,9 +50,12 @@
             Icon="ConstructCraft.ico"
             Advertise="yes" />
         </File>
-        <!-- .ccad projects open with ConstructCraft. -->
+        <!-- .misp and .ccad projects open with ConstructCraft. -->
         <ProgId Id="ConstructCAD.Project" Description="ConstructCraft project" Icon="constructcraft.exe" IconIndex="0">
           <Extension Id="ccad" ContentType="application/x-constructcad">
+            <Verb Id="open" Command="Open" TargetFile="constructcraft.exe" Argument="&quot;%1&quot;" />
+          </Extension>
+          <Extension Id="misp" ContentType="application/x-constructcad">
             <Verb Id="open" Command="Open" TargetFile="constructcraft.exe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>
@@ -71,6 +74,12 @@
       </Component>
       <Component Id="License">
         <File Id="LICENSE" Name="LICENSE.txt" Source="LICENSE" KeyPath="yes" />
+      </Component>
+      <Component Id="GuanacasteLicense">
+        <File Id="GuanacasteLicense" Name="Guanacaste-3D-MIT.txt" Source="assets\guanacaste\LICENSE" KeyPath="yes" />
+      </Component>
+      <Component Id="GuanacasteAttribution">
+        <File Id="GuanacasteAttribution" Name="Guanacaste-3D-assets.md" Source="assets\guanacaste\ATTRIBUTION.md" KeyPath="yes" />
       </Component>
       <Component Id="Sample" Directory="ExamplesFolder">
         <File Id="casa_simples.ccad" Source="examples\casa_simples.ccad" KeyPath="yes" />

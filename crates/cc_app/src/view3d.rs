@@ -18,6 +18,7 @@ pub struct View3DState {
     /// Camera changed since it was last written back to the model.
     camera_dirty: bool,
     fit_requested: bool,
+    selection_fit: Option<(DVec3, DVec3)>,
     /// The camera of the last fit and the aspect it fitted: while the camera
     /// is left as fitted, a resized view fits it again.
     auto_fit: Option<(CameraState, f32)>,
@@ -60,7 +61,7 @@ struct Transition {
 const TRANSITION_SECONDS: f64 = 0.35;
 
 impl View3DState {
-    fn new(camera: CameraState) -> Self {
+    pub(crate) fn new(camera: CameraState) -> Self {
         Self {
             camera,
             renderer: None,
@@ -68,6 +69,7 @@ impl View3DState {
             scene: Scene::default(),
             camera_dirty: false,
             fit_requested: false,
+            selection_fit: None,
             auto_fit: None,
             anim: None,
             back: Vec::new(),
@@ -103,6 +105,15 @@ impl View3DState {
     pub fn request_fit(&mut self) {
         self.remember();
         self.fit_requested = true;
+        self.selection_fit = None;
+    }
+
+    /// Frame selected geometry on the next frame at the current viewing angle.
+    pub fn request_selection_fit(&mut self, bounds: (DVec3, DVec3)) {
+        self.remember();
+        self.selection_fit = Some(bounds);
+        self.fit_requested = false;
+        self.anim = None;
     }
 
     pub fn nav(&self) -> ZoomNav {
@@ -402,9 +413,13 @@ impl Scene {
 
 /// Zoom the camera to frame the whole model.
 pub fn fit_camera(camera: &mut CameraState, geom: &cc_geom::ModelGeometry, aspect: f32) {
-    let Some((lo, hi)) = geom.bounds() else { return };
+    let Some(bounds) = geom.bounds() else { return };
+    fit_camera_bounds(camera, bounds, aspect, 1.0);
+}
+
+fn fit_camera_bounds(camera: &mut CameraState, (lo, hi): (DVec3, DVec3), aspect: f32, min_radius: f64) {
     camera.target = (lo + hi) * 0.5;
-    let radius = ((hi - lo).length() * 0.5).max(1.0);
+    let radius = ((hi - lo).length() * 0.5).max(min_radius);
     // The narrower of the vertical (45°) and horizontal fields of view limits the fit.
     let half_v = HALF_FOV_DEG.to_radians();
     let half_h = (half_v.tan() * aspect as f64).atan();
@@ -441,7 +456,11 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
         }
         v
     });
-    if v3.fit_requested {
+    if let Some(bounds) = v3.selection_fit.take() {
+        fit_camera_bounds(&mut v3.camera, bounds, aspect, 0.05);
+        v3.auto_fit = None;
+        v3.camera_dirty = true;
+    } else if v3.fit_requested {
         fit_camera(&mut v3.camera, geom, aspect);
         v3.auto_fit = Some((v3.camera, aspect));
         v3.fit_requested = false;

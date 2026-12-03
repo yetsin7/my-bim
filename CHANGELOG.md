@@ -4,6 +4,52 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.13.10
+
+- Trace direct and indirect formula dependencies and the geometry they drive in the family editor.
+- Search the parameter and formula tables by name. Inspect draft dependencies before applying changes.
+- Keep a niche's recess depth linked when its driving parameter is renamed.
+
+## 0.13.9
+
+- Link dimensions and other numeric type parameters with a shared formula in Types and Dimensions.
+- Preview calculated values and geometry. Validate formulas for every type in the family before applying the draft.
+- Keep each type's last calculated value when its formula is cleared. Carry formulas in project and reusable component files.
+
+## 0.13.8
+
+- Preview, create, rename and resize family types in Types and Dimensions, and optionally assign the edited type to the selection in one undo step.
+- Add editable width, depth and height to imported mesh families, including Guanacaste 3D models.
+- Preserve text, choice and material defaults for individual types when sharing a family as a `.ccomp` file.
+
+## 0.13.7
+
+- Filter mixed selections by category with a live count from the ribbon, context menu, command palette or status bar.
+- Select matching instances in the current view or across the project. The view scope respects temporary visibility.
+- Fit the selected geometry in 2D and 3D, and access temporary hide and isolate from the selection context menu.
+
+## 0.13.6
+
+- Save new projects as `.misp`. Open existing `.ccad` and new `.misp` projects from the picker or by dropping them into Mis Planos.
+- Browse the Guanacaste 3D shelf in the Component Library and import its plants, vehicles and rocks as fixed mesh component types.
+- Add 33 Guanacaste 3D material presets in one undoable operation. Thirteen distinct color textures are embedded and retain their real-world repeat.
+- Import `.g3dm` material packages with a local base-color image, repeat and finish.
+
+## 0.13.5
+
+- Open Render from the quick access toolbar, from plans and other project drawings, or directly from a 3D view's browser menu.
+- Select a camera inside the render window and switch between saved 3D views while keeping the active drawing open.
+- Generate a labeled quick preview with the final camera and lighting at up to 640 pixels and 8 samples. Previewing never changes the final view settings. The same preview is available through `view_render`.
+- Follow render progress on the preview canvas and choose square or portrait output sizes.
+
+## 0.13.4
+
+- Scope interference checks and material takeoffs by category, base level, and the visibility rules of a model view.
+- Compare two categories, select clashing pairs and copy the clash report to a spreadsheet. Quantities now have a material-by-category breakdown.
+- Duplicate a sheet together with its views and annotations, keeping the layout, coordinating copied callouts and projection markers, and assigning a unique sheet number.
+- Export a coordinated sheet set to one vector PDF with mixed paper sizes.
+- Create similar walls with the original axis mode and structural intent. Align top constraints to the target storey or carry over the effective height when there is no corresponding top level.
+
 ## 0.13.3
 
 - Enter a precise temporary length while dragging a selected wall, beam, or grid endpoint; press Enter to commit it in one undo step.

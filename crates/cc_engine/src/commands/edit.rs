@@ -125,6 +125,15 @@ fn patched(
     }
     match &kind {
         cc_core::ElementKind::BarTag(t) => super::bar_marks::check_tag(p, t)?,
+        cc_core::ElementKind::Component(c) => {
+            if let Some(cc_core::TypeData::Component { def, .. }) =
+                p.element_type(type_id.unwrap_or(element.type_id)).map(|t| &t.data)
+                && let Some(mesh) = &def.mesh_sizing
+            {
+                let values = def.values(&c.overrides);
+                mesh.scale(|name| values.get(name).copied()).map_err(|err| EngineError::invalid(err.to_string()))?;
+            }
+        }
         cc_core::ElementKind::Wall(w) => {
             super::create::check_bulge(w.bulge)?;
             super::create::check_arc(p, type_id.unwrap_or(element.type_id), w)?;

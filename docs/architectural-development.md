@@ -45,3 +45,31 @@ selection context menu, including 3D selections. This follows the documented
 and [control semantics](https://help.autodesk.com/cloudhelp/2026/ENU/RevitLT-Customize/files/GUID-4AF18AA1-E16F-46A6-81B9-3CA1E8094F46.htm).
 The glyph is drawn locally with the application's existing palette, not imported
 Autodesk artwork. This is a targeted usability improvement, not complete product parity.
+
+## 0.13.4: model review and coordinated documentation
+
+The review tools now support discipline/category pairs, storeys and permanent
+view visibility. Quantity results can be broken down by material and category.
+Sheet copying preserves placement and detail annotations, and routes same-sheet
+section, elevation and callout references to the appropriate copies. Sheet sets
+export to one vector PDF while preserving mixed page sizes. Creating a similar
+wall can carry its structural intent and adapt a top constraint to the new storey.
+
+Next acceptance criteria:
+
+- **Constraints**: verify dimensions and hosted elements through a multi-storey
+  modeling and revision workflow, including work with linked top levels and
+  joins on straight and curved walls.
+- **Interoperability**: document IFC round-trip results on the architectural
+  fixture with explicit checks for openings, layered walls, spatial placement
+  and stable element identifiers.
+- **Scale**: measure editing, view generation and coordination queries over a
+  multi-disciplinary project with dense overlaps, imported geometry and several
+  sheets. Regular wall arrays only exercise a subset of that workload.
+
+An IFC4 round trip of `examples/casa_simples.ccad` reproduced two levels,
+five walls, two doors, four windows, one floor, one roof, two rooms, two columns
+and one beam in their native categories. The stair and railing returned as
+generic components, which identifies a concrete gap for a parametric round trip.
+This check measured category recovery; it did not compare all dimensions,
+materials, placements or identifiers.

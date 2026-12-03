@@ -204,6 +204,27 @@ impl Prim {
 /// The most elements [`Drawing2D::hits_at`] gives.
 pub const MAX_HITS: usize = 64;
 
+fn geometry_bounds<'a>(prims: impl Iterator<Item = &'a Prim>) -> Option<(DVec2, DVec2)> {
+    let mut bounds = None;
+    let mut include = |point: DVec2| {
+        bounds = Some(bounds.map_or((point, point), |(lo, hi): (DVec2, DVec2)| (lo.min(point), hi.max(point))));
+    };
+    for prim in prims {
+        match prim {
+            Prim::Line { a, b, .. } => {
+                include(*a);
+                include(*b);
+            }
+            Prim::Fill { pts, .. } => pts.iter().copied().for_each(&mut include),
+            Prim::Text { pos, .. } => include(*pos),
+            Prim::Image { origin, u, v, .. } => {
+                Prim::image_corners(*origin, *u, *v).into_iter().for_each(&mut include);
+            }
+        }
+    }
+    bounds
+}
+
 /// Ordered list of primitives, painted first to last.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Drawing2D {
@@ -579,14 +600,12 @@ impl Drawing2D {
 
     /// Bounding box of geometry (text anchors included).
     pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
-        let mut it = self.prims.iter().flat_map(|p| match p {
-            Prim::Line { a, b, .. } => vec![*a, *b],
-            Prim::Fill { pts, .. } => pts.clone(),
-            Prim::Text { pos, .. } => vec![*pos],
-            Prim::Image { origin, u, v, .. } => Prim::image_corners(*origin, *u, *v).to_vec(),
-        });
-        let first = it.next()?;
-        Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
+        geometry_bounds(self.prims.iter())
+    }
+
+    /// The extents of drawn primitives owned by the selected elements.
+    pub fn selection_bounds(&self, ids: &std::collections::BTreeSet<ElementId>) -> Option<(DVec2, DVec2)> {
+        geometry_bounds(self.prims.iter().filter(|p| p.element().is_some_and(|id| ids.contains(&id))))
     }
 
     /// The extents to fit the view to: [`bounds`](Self::bounds), or only the
@@ -597,22 +616,14 @@ impl Drawing2D {
             return self.bounds();
         }
         let overlay = self.prims.len().saturating_sub(self.overlay);
-        let fitted = |(i, p): &(usize, &Prim)| p.element().is_some() || *i >= overlay;
-        let mut it = self.prims.iter().enumerate().filter(fitted).flat_map(|(_, p)| match p {
-            Prim::Line { a, b, .. } => vec![*a, *b],
-            Prim::Fill { pts, .. } => pts.clone(),
-            Prim::Text { pos, .. } => vec![*pos],
-            Prim::Image { origin, u, v, .. } => Prim::image_corners(*origin, *u, *v).to_vec(),
-        });
-        match it.next() {
-            Some(first) => {
-                let bounds = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
-                Some(self.marks.iter().fold(bounds, |(lo, hi), mark| {
-                    (lo.min(mark.center - mark.half * 2.0), hi.max(mark.center + mark.half * 2.0))
-                }))
-            }
-            None => self.bounds(),
+        let fitted =
+            self.prims.iter().enumerate().filter_map(|(i, p)| (p.element().is_some() || i >= overlay).then_some(p));
+        if let Some(bounds) = geometry_bounds(fitted) {
+            return Some(self.marks.iter().fold(bounds, |(lo, hi), mark| {
+                (lo.min(mark.center - mark.half * 2.0), hi.max(mark.center + mark.half * 2.0))
+            }));
         }
+        self.bounds()
     }
 
     /// Topmost element under `p` within `tol` (view units). Background

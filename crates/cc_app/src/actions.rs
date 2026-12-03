@@ -119,8 +119,9 @@ pub fn t_category(category: Category) -> String {
 }
 
 /// Copy a view and open the copy; with `detailing`, what is drawn in it too.
-pub fn duplicate_view(state: &mut AppState, id: ViewId, detailing: bool) {
-    if let Some(new) = run(state, views::ViewDuplicate { view: Ref::Id(id.0), detailing }).as_ref().and_then(view_id) {
+pub fn duplicate_view(state: &mut AppState, id: ViewId, detailing: bool, placed_views: bool) {
+    let command = views::ViewDuplicate { view: Ref::Id(id.0), detailing, placed_views };
+    if let Some(new) = run(state, command).as_ref().and_then(view_id) {
         state.open_view(new);
     }
 }
@@ -306,7 +307,7 @@ pub fn set_language(state: &mut AppState, lang: crate::i18n::Language) {
 
 /// The project file dialog, starting in the default projects folder when one is set.
 fn file_dialog(state: &AppState) -> rfd::FileDialog {
-    let dialog = rfd::FileDialog::new().add_filter(t!("file-filter"), &["ccad"]);
+    let dialog = rfd::FileDialog::new().add_filter(t!("file-filter"), &cc_core::PROJECT_EXTENSIONS);
     match state.prefs.projects_dir() {
         Some(dir) => dialog.set_directory(dir),
         None => dialog,
@@ -406,11 +407,12 @@ pub fn save_component(state: &mut AppState, name: &str) {
     }
 }
 
-/// Load a `.ccomp` file: its types (and missing materials) join the project
+/// Load a component file: its types (and missing materials) join the project
 /// in one undo step, and the component tool picks the first type.
 pub fn load_component(state: &mut AppState) {
     let dialog = rfd::FileDialog::new()
-        .add_filter(t!("file-filter-component"), &["ccomp"])
+        .add_filter(t!("file-filter-component"), &["ccomp", "g3df", "skp"])
+        .add_filter(t!("file-filter-guanacaste"), &["g3df"])
         .add_filter(t!("file-filter-skp"), &["skp"]);
     let Some(path) = dialog.pick_file() else { return };
     load_component_path(state, path);
@@ -425,6 +427,16 @@ pub fn load_component_path(state: &mut AppState, path: std::path::PathBuf) {
     };
     let finish: crate::jobs::Finish = Box::new(|state, result, _| component_loaded(state, result));
     crate::jobs::start(state, t!("job-loading-component"), path, crate::jobs::Base::Current, run, finish);
+}
+
+/// Load the selected family, fetching the pinned library file if needed.
+pub fn load_guanacaste_family(state: &mut AppState, family: std::path::PathBuf) {
+    let run = {
+        let family = family.clone();
+        move |s: &mut cc_engine::Session| crate::guanacaste::load(s, &family)
+    };
+    let finish: crate::jobs::Finish = Box::new(|state, result, _| component_loaded(state, result));
+    crate::jobs::start(state, t!("job-loading-component"), family, crate::jobs::Base::Current, run, finish);
 }
 
 fn component_loaded(state: &mut AppState, result: cc_engine::Result<serde_json::Value>) {
@@ -477,7 +489,7 @@ pub fn import_skp(state: &mut AppState) {
 }
 
 /// Replace the document with a project imported from an IFC file. The
-/// result has no file path: saving asks where to write the `.ccad`.
+/// result has no file path: saving asks where to write the project.
 fn import_ifc(state: &mut AppState) {
     let mut dialog = rfd::FileDialog::new().add_filter(t!("file-filter-ifc"), &["ifc"]);
     if let Some(dir) = state.prefs.projects_dir() {
@@ -565,6 +577,21 @@ pub fn export_sheet(state: &mut AppState, format: SheetFormat) {
         SheetFormat::Svg => "svg",
     };
     let command = io::SheetExport { sheet: Ref::Id(id.0), path: path.clone(), format: Some(format.to_string()) };
+    match state.session.run(command) {
+        Ok(_) => state.message = t!("msg-exported", "path" => path.display()),
+        Err(e) => state.dialogs.error = Some(t!("msg-export-failed", "error" => e.message)),
+    }
+}
+
+/// Export all project sheets as one PDF in sheet number order.
+pub fn export_pdf_set(state: &mut AppState) {
+    let name = format!("{}.pdf", state.project().info.name);
+    let dialog = rfd::FileDialog::new().add_filter(t!("file-filter-pdf"), &["pdf"]).set_file_name(name);
+    let Some(mut path) = dialog.save_file() else { return };
+    if path.extension().is_none() {
+        path.set_extension("pdf");
+    }
+    let command = io::SheetsExportPdf { path: path.clone(), sheets: None };
     match state.session.run(command) {
         Ok(_) => state.message = t!("msg-exported", "path" => path.display()),
         Err(e) => state.dialogs.error = Some(t!("msg-export-failed", "error" => e.message)),
@@ -709,7 +736,7 @@ pub fn save(state: &mut AppState, save_as: bool) -> bool {
     let path = match (&state.session.doc.path, save_as) {
         (Some(p), false) => p.clone(),
         _ => {
-            let name = format!("{}.ccad", state.project().info.name);
+            let name = format!("{}.{}", state.project().info.name, cc_core::PROJECT_EXTENSION);
             // A saved project is saved again next to itself; a new one in the projects folder.
             let mut dialog = file_dialog(state).set_file_name(name);
             if let Some(dir) = state.session.doc.path.as_deref().and_then(std::path::Path::parent) {
@@ -717,7 +744,7 @@ pub fn save(state: &mut AppState, save_as: bool) -> bool {
             }
             let Some(mut p) = dialog.save_file() else { return false };
             if p.extension().is_none() {
-                p.set_extension("ccad");
+                p.set_extension(cc_core::PROJECT_EXTENSION);
             }
             p
         }
@@ -736,26 +763,21 @@ pub fn save(state: &mut AppState, save_as: bool) -> bool {
     }
 }
 
-/// Select every instance of the selected elements' types shown in the
-/// active view (the engine's `elements_list` by type and view).
-pub fn select_instances(state: &mut AppState) {
-    let Some(view) = state.active_view else { return };
-    let types: std::collections::BTreeSet<cc_core::ElementTypeId> =
-        state.selection.iter().filter_map(|id| state.project().element(*id)).map(|e| e.type_id).collect();
-    let mut found = std::collections::BTreeSet::new();
-    for type_id in types {
-        let command = cc_engine::commands::query::ElementsList {
-            category: None,
-            level: None,
-            type_ref: Some(Ref::Id(type_id.0)),
-            view: Some(Ref::Id(view.0)),
-        };
-        let Some(out) = run(state, command) else { return };
-        let ids = out.as_array().into_iter().flatten().filter_map(|e| e["id"].as_u64());
-        found.extend(ids.map(cc_core::ElementId));
-    }
+/// Select every instance of the selected types in the given view or the project.
+pub fn select_instances(state: &mut AppState, view: Option<cc_core::ViewId>) {
+    let ids = state.selection.iter().map(|id| id.0).collect();
+    let command = cc_engine::commands::query::ElementsFindInstances { ids, view: view.map(|v| Ref::Id(v.0)) };
+    let Some(out) = run(state, command) else { return };
+    let found: std::collections::BTreeSet<_> =
+        out["ids"].as_array().into_iter().flatten().filter_map(|id| id.as_u64()).map(cc_core::ElementId).collect();
+    let count = found.len();
+    state.message = if view.is_some() {
+        t!("msg-instances-selected", "count" => count)
+    } else {
+        t!("msg-project-instances-selected", "count" => count)
+    };
     if !found.is_empty() {
-        state.message = t!("msg-instances-selected", "count" => found.len());
+        state.set_tool(crate::tools::Tool::Select);
         state.selection = found;
     }
 }

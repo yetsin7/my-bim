@@ -366,6 +366,14 @@ impl Project {
                             repairs += 1;
                         }
                     }
+                    for name in def.resolve_formulas().1.keys() {
+                        def.formulas.remove(name);
+                        repairs += 1;
+                    }
+                    if def.default_mesh_scale().is_err() {
+                        def.mesh_sizing = None;
+                        repairs += 1;
+                    }
                     repairs += repair_scripted(def);
                     repairs += crate::title_block::repair_def(def);
                     let fix_nonnegative = |v: &mut f64| {
@@ -636,7 +644,19 @@ impl Project {
         for e in self.elements.values_mut() {
             if let ElementKind::Component(c) = &mut e.kind {
                 let before = c.overrides.len() + c.text_overrides.len() + c.hotspots.len();
-                c.overrides.retain(|_, v| v.is_finite());
+                let sizing = self.types.get(&e.type_id).and_then(|t| match &t.data {
+                    TypeData::Component { def, .. } => def.mesh_sizing.as_ref(),
+                    _ => None,
+                });
+                c.overrides.retain(|name, v| {
+                    v.is_finite()
+                        && sizing.is_none_or(|mesh| {
+                            mesh.parameters.iter().position(|key| key.as_ref() == Some(name)).is_none_or(|axis| {
+                                let factor = *v / (mesh.base_max[axis] - mesh.base_min[axis]);
+                                factor.is_finite() && factor > 0.0
+                            })
+                        })
+                });
                 c.text_overrides.retain(|_, v| v.len() <= crate::component_script::MAX_TEXT_LEN);
                 c.hotspots.retain(|_, p| p.iter().all(|v| v.is_finite()));
                 repairs += before - (c.overrides.len() + c.text_overrides.len() + c.hotspots.len());
@@ -1082,6 +1102,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
     let ComponentDef {
         kind,
         params,
+        formulas,
         items,
         ifc,
         mep,
@@ -1093,6 +1114,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
         equals,
         hotspots,
         sheet,
+        mesh_sizing,
     } = def;
     let items = items
         .iter()
@@ -1118,6 +1140,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
     let def = ComponentDef {
         kind: *kind,
         params: params.clone(),
+        formulas: formulas.clone(),
         items,
         ifc: ifc.clone(),
         mep: *mep,
@@ -1129,6 +1152,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
         equals: equals.clone(),
         hotspots: hotspots.clone(),
         sheet: sheet.clone(),
+        mesh_sizing: mesh_sizing.clone(),
     };
     crate::ElementType {
         id: *id,

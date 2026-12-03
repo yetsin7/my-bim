@@ -173,7 +173,9 @@ With the Select tool, a click picks the element under the pointer (Ctrl adds or 
 
 ## Render
 
-*View → Graphics → Render* path traces the active 3D view in a window of its own: the picture on the left, the view's render settings on the right. It takes the camera the viewport shows when it opens (a camera still fitted to the model is fitted again for the render's size and field of view). *Render* starts it; the picture refines while it renders, and the line under it gives the samples done, the time taken and the scene's triangles; *Stop* keeps what is rendered so far. The wheel zooms about the pointer, a drag pans and a double click fits the picture again.
+Open **Render** from the quick access toolbar or *View → Graphics → Render*, even while you are working in a plan. You can also right-click a 3D view in the Project Browser and choose **Render**. The render window shows the picture on the left and its settings on the right. Use **3D view** to choose another camera without changing the active drawing. The window uses the last viewport camera when available and fits an untouched camera to the frame.
+
+Use **Quick Preview** to check the framing and lighting at up to 640 pixels on the longest side and 8 samples per pixel. The preview is labeled with its dimensions and leaves the final settings intact. **Render** traces at the configured quality and size, including landscape, portrait, square and custom sizes, or renders a selected region. The canvas progress bar and status line show samples and elapsed time, and **Stop** keeps the result so far. Wheel zoom, drag pan and double-click to fit apply to both previews and final images.
 
 - **Quality**: *Preset* (Draft, Medium, High; Custom when the values match none), *Samples* per pixel, light *Bounces*, *Clamp* (the brightest value of a sample, against isolated bright specks; 0 turns it off) and *Clay* (every opaque surface in one white matte, lit as usual).
 - **Output**: *Size* (the viewport's size, the usual video sizes or Custom), *Width × height*, *Field of view*, *Exposure* in EV and the *Tone map* (Filmic or Standard). Exposure and tone map change the picture already rendered at once, without rendering again; other changes take effect on the next *Render*, which the line under the picture recalls.
@@ -683,8 +685,87 @@ Set the view properties **Detail Level** to **Fine** (**Nivel de detalle → Alt
 
 ## Direct modeling shortcuts
 
-Select one placeable object and press **CS** (or choose **Create Similar** in Modify or the selection context menu) to start placing another of its type. Walls carry over their height, vertical constraints and location line; openings carry over their sill and hand. Pick a new host and placement location as usual. This does not duplicate the source geometry or copy every instance parameter.
+Select one placeable object and press **CS** (or choose **Create Similar** in Modify or the selection context menu) to start placing another of its type. Walls carry over their height, vertical constraints, location line, structural intent and axis mode (line, arc or spline). When drawing in another storey, the top moves by the same number of levels as the base, or uses the original effective height if the corresponding top level is missing. Openings carry over their sill and hand. Pick a new position or host as usual.
 
 In floor plans, a selected door or window has two arrow buttons for hand and facing; a selected wall has an orientation button. **Space** cycles selected doors/windows through four orientations and reverses selected walls. Pinned objects are skipped; an opening selected with its wall follows its host once. Each change is undoable.
 
 Double-click an object in a plan or 3D view to open its existing editor: component modeling for component-based doors/windows/equipment, boundary editing for floors and other sketchable objects, and type properties for walls and other types. Type/component changes affect instances of that type; use Duplicate in the type editor when a separate type is needed. Move and resize individual instances with the existing grips and properties. Text, dimensions and view markers retain their dedicated double-click behavior.
+
+## BIM review and sheet sets
+
+- **Manage → Check → Interference Check** compares model bodies. Choose a category or compare two categories, and optionally require a member of each pair to be based on a specific level. Select a pair in the list or copy the table with both element IDs and their category, type and level.
+- **Manage → Check → Material Takeoff** lists volumes and element counts by material. Filter by base level and category, or enable **Category breakdown** to show counts and volumes by material and category. **Copy Table** uses the current breakdown.
+- **Use active view visibility** scopes either report to the view's phase, design options and permanent graphics filters. It considers complete elements, independent of the crop, cut plane and temporary hide/isolate. Use the level filter to scope a storey.
+- In the **Project Browser**, right-click a sheet and choose **Duplicate Sheet with Views and Detailing**. The new draft sheet keeps its layout, title block and field values. Its views and annotations are independent copies, and the entire operation is one undo step. Copied plans point to sections, elevations and callouts copied with them on the same sheet.
+- **File → Export All Sheets as PDF** writes one PDF in sheet number order and preserves each page's paper dimensions. The automation command `sheets_export_pdf` can also take a custom selection and page order.
+
+## Work with a mixed selection
+
+Select a group of elements, then click the selection count in the status bar
+or choose **Modify → Filter Selection** (**FS**). You can also open the filter
+from the context menu or command palette. Check the categories to keep, use
+the search box to find a category, and review the resulting count before
+choosing **Apply**.
+
+Select one or more representative elements and choose **Select Instances in
+View** (**SA**) for matching types visible in the current view. Use **Select
+Instances in Project** to select the matches across levels and views. The
+selection can be used with the existing editing and visibility tools.
+
+From **Modify**, **View** or the selection context menu, choose **Fit
+Selection** (**ZS**) to frame the elements visible in a 2D or 3D view.
+The context menu also opens temporary hide and isolate. Use the view's
+previous zoom control to return to its earlier pan and zoom.
+
+## Family types and dimensions
+
+In the family editor, select **Types and Dimensions** or **New Type**.
+You can also open the window from a component's context menu or **Type
+Properties**. Select a type to edit its defaults, or choose **New Type** to
+start a variant with its values. Enter a name, edit the parameters and choose
+**Update Preview** to view the draft in 3D and check its overall dimensions
+in project units.
+
+**Apply** saves your edits and keeps the window open. **OK** saves and closes.
+When elements of the family are selected, **Assign to Selection** uses the
+resulting type for the eligible elements listed in the count. Undo restores
+the original type assignments together with the type edit.
+
+Choose **Formulas** to link numeric type parameters. A formula such as
+`Width / 2` on `Depth` uses the width of each type. Formulas can depend on
+other calculated type parameters and use arithmetic, parentheses and functions
+such as `min` and `max`. Lengths in expressions use meters, and angles use
+degrees. Use **Update Preview** to check the draft before applying it. Mis Planos
+checks the result for every type in the family. To turn a calculated parameter
+back into an editable one, clear its formula. Each type keeps its last result.
+
+Use **Dependencies** to inspect a parameter's formula inputs, the parameters
+it drives and the geometry or references that use it. An indirect link passes
+through another formula. Select a linked parameter to follow the relationship.
+The panel also reads formulas in the current draft, so you can inspect a new
+link before applying it. **Search parameters** filters the value and formula
+tables by parameter name.
+
+For a generic imported mesh family, choose **Enable Mesh Dimensions** to add
+width, depth and height based on its original extents. A flat axis keeps its
+original size. The preview shows the enclosing outline, and the actual mesh
+scales around its insertion point when you change a dimension. Other family
+types keep their own sizes. Reusable `.ccomp` files carry the family's
+dimensions and individual type defaults.
+
+## Mis Planos projects and Guanacaste 3D
+
+New project files use `.misp`. Use **Open** or drop a `.misp` or `.ccad` file
+on Mis Planos. **Save** continues using the current file's name. To migrate a
+legacy project, use **Save As** and give it a name ending in `.misp`.
+
+In **Insert → Component Library → Guanacaste 3D**, search for a plant, a rock
+or a vehicle and choose **Load into Project**. The first load downloads the
+chosen model if it is missing from the local cache. Click in the model to
+place it. **Load Component** also opens local `.g3df` files that contain a fixed
+mesh.
+
+In **Materials → Guanacaste 3D**, add the catalog or choose **Import material
+package** and select a `.g3dm` with its albedo image beside the manifest or
+in a subfolder. Imported materials can be assigned like other project
+materials. Embedded color textures are saved inside the project.

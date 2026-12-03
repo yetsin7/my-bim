@@ -23,12 +23,12 @@ serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
 sys-locale.workspace = true
+flate2 = "1.1.10"
+sha2.workspace = true
+image.workspace = true
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-image.workspace = true
 
 [[test]]
 name = "main"

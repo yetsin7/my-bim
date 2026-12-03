@@ -285,7 +285,8 @@ impl ComponentDef {
     /// and planes, that do not exist; and repeated or invalid names. Empty
     /// when the references are sound.
     pub fn ref_problems(&self) -> Vec<String> {
-        let mut out = Vec::new();
+        let mut out: Vec<_> =
+            self.resolve_formulas().1.into_iter().map(|(name, detail)| format!("{name}: {detail}")).collect();
         let mut seen: Vec<&str> = self.params.iter().map(|p| p.name.as_str()).collect();
         for name in self.ref_planes.iter().map(|p| &p.name).chain(self.ref_lines.iter().map(|l| &l.name)) {
             if !expr::is_valid_name(name) || is_reserved_for(self.kind, name) || seen.contains(&name.as_str()) {

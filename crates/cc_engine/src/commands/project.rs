@@ -37,12 +37,12 @@ impl Command for ProjectNew {
     }
 }
 
-/// Open a ConstructCraft project (.ccad), replacing the session's project.
+/// Open a Mis Planos project (.misp or legacy .ccad), replacing the session's project.
 /// Damaged files are repaired and the number of repairs reported.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectOpen {
-    /// Path of the .ccad file.
+    /// Path of the .misp or .ccad file.
     pub path: PathBuf,
 }
 

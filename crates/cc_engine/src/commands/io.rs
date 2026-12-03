@@ -180,6 +180,60 @@ impl Command for SheetExport {
     }
 }
 
+/// Export multiple sheets as one vector PDF, keeping their individual page sizes.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SheetsExportPdf {
+    /// Path of the combined PDF to write.
+    pub path: PathBuf,
+    /// Sheets by id or name, in page order. Omit to export all by sheet number.
+    #[serde(default)]
+    pub sheets: Option<Vec<Ref>>,
+}
+
+impl Command for SheetsExportPdf {
+    const NAME: &'static str = "sheets_export_pdf";
+    const KIND: CommandKind = CommandKind::File;
+    const CHECKS_PATHS: bool = true;
+
+    fn run(self, s: &mut Session) -> Result<Value> {
+        s.require_write("path", &self.path)?;
+        let project = s.project();
+        let ids: Vec<_> = if let Some(sheets) = &self.sheets {
+            let ids: Vec<_> = sheets.iter().map(|sheet| super::views::sheet(project, sheet)).collect::<Result<_>>()?;
+            if ids.iter().collect::<std::collections::BTreeSet<_>>().len() != ids.len() {
+                return Err(EngineError::invalid(t!("export-sheets-duplicate")));
+            }
+            ids
+        } else {
+            let mut sheets: Vec<_> = project
+                .views
+                .values()
+                .filter_map(|v| match &v.kind {
+                    ViewKind::Sheet { number, .. } => Some((number, v.id)),
+                    _ => None,
+                })
+                .collect();
+            sheets.sort_unstable();
+            sheets.into_iter().map(|(_, id)| id).collect()
+        };
+        if ids.is_empty() {
+            return Err(EngineError::invalid(t!("export-sheets-empty")));
+        }
+        let bytes = guard(|| {
+            let sheets = ids
+                .iter()
+                .map(|id| s.sheet(*id).ok_or_else(|| EngineError::invalid("the sheet cannot be composed")))
+                .collect::<Result<Vec<_>>>()?;
+            Ok::<_, EngineError>(cc_views::export::to_pdf_pages(
+                sheets.iter().map(|sheet| (&sheet.drawing, sheet.paper)),
+            ))
+        })??;
+        write(&self.path, &bytes)?;
+        Ok(json!({ "path": self.path, "format": "pdf", "pages": ids.len(), "sheets": ids }))
+    }
+}
+
 /// Export any view with a drawing (plan, elevation, section, 3D view as a
 /// hidden-line axonometric, legend, drafting view, diagram or sheet) as a
 /// PNG image, as vector SVG or PDF, or as DXF for other CAD programs (by
@@ -311,11 +365,12 @@ impl Command for ScheduleExportCsv {
     }
 }
 
-/// Load a component file (.ccomp): its types and missing materials join the project.
+/// Load a Mis Planos component (.ccomp) or fixed Guanacaste 3D mesh family (.g3df).
+/// The component types and missing materials join the project in one undo step.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComponentLoad {
-    /// Path of the .ccomp file.
+    /// Path of the .ccomp or .g3df file.
     pub path: PathBuf,
 }
 
@@ -325,6 +380,13 @@ impl Command for ComponentLoad {
     const READS_FILES: bool = true;
     fn run(self, s: &mut Session) -> Result<Value> {
         s.require_read("path", &self.path)?;
+        if self.path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("g3df")) {
+            let conv = guard(|| crate::guanacaste::load(&self.path))??;
+            let component = conv.types.first().map(|ty| ty.name.clone()).unwrap_or_default();
+            let faces = conv.faces;
+            let (types, materials) = edit(s, t!("tx-load-component"), |e| Ok(add_converted_types(e, conv)))?;
+            return Ok(json!({ "component": component, "types": types, "faces": faces, "materials": materials }));
+        }
         let file = guard(|| cc_core::component_file::load(&self.path))??;
         let ids = edit(s, t!("tx-load-component"), |e| {
             let wanted = file.types.len() + file.nested.len();
@@ -369,7 +431,7 @@ fn unique_type_name(p: &cc_core::Project, name: &str, taken: &mut std::collectio
 }
 
 /// Add the converted materials (those the project lacks) and types; returns the type ids.
-fn add_skp_types(e: &mut cc_core::EditCtx, conv: crate::skp::Converted) -> (Vec<ElementTypeId>, usize) {
+fn add_converted_types(e: &mut cc_core::EditCtx, conv: crate::skp::Converted) -> (Vec<ElementTypeId>, usize) {
     let mut added = 0;
     for m in conv.materials {
         if !e.project().materials.iter().any(|x| x.name == m.name) {
@@ -435,7 +497,7 @@ impl Command for SkpImport {
         let placements = conv.placements.clone();
         let rot = glam::DMat2::from_angle(turn.to_radians());
         let (types, elements, materials) = edit(s, t!("tx-import-skp"), |e| {
-            let (types, materials) = add_skp_types(e, conv);
+            let (types, materials) = add_converted_types(e, conv);
             let mut elements = Vec::with_capacity(placements.len());
             for p in &placements {
                 let Some(&type_id) = types.get(p.ty) else { continue };
@@ -617,7 +679,7 @@ fn place_converted(
     let placements = conv.placements.clone();
     let rot = glam::DMat2::from_angle(turn.to_radians());
     edit(s, tx, |e| {
-        let (types, materials) = add_skp_types(e, conv);
+        let (types, materials) = add_converted_types(e, conv);
         let mut elements = Vec::with_capacity(placements.len());
         for p in &placements {
             let Some(&type_id) = types.get(p.ty) else { continue };
@@ -657,7 +719,7 @@ impl Command for SkpComponentLoad {
             return Err(EngineError::rejected(t!("err-skp-empty")));
         }
         let (types, component) = edit(s, t!("tx-load-component"), |e| {
-            let (types, _) = add_skp_types(e, conv);
+            let (types, _) = add_converted_types(e, conv);
             let component =
                 types.first().and_then(|id| e.project().element_type(*id)).map(|t| t.name.clone()).unwrap_or_default();
             Ok((types.iter().map(|t| t.0).collect::<Vec<_>>(), component))

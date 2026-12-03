@@ -36,6 +36,7 @@ mod french_doors;
 mod gltf;
 mod graph;
 mod graphics;
+mod guanacaste;
 mod image;
 mod imperial_text;
 mod interference;

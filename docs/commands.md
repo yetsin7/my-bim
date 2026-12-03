@@ -6,13 +6,13 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 
 ## Contents
 
-- **Project and files**: [`project_new`](#project_new), [`project_open`](#project_open), [`project_save`](#project_save), [`project_info`](#project_info), [`project_info_set`](#project_info_set), [`site_get`](#site_get), [`site_set`](#site_set), [`site_context_import`](#site_context_import), [`undo`](#undo), [`redo`](#redo), [`units_get`](#units_get), [`units_set`](#units_set), [`language_set`](#language_set), [`ifc_import`](#ifc_import), [`skp_import`](#skp_import), [`skp_component_load`](#skp_component_load), [`obj_import`](#obj_import), [`gltf_import`](#gltf_import), [`ifc_export`](#ifc_export), [`sheet_export`](#sheet_export), [`view_export`](#view_export), [`view_render`](#view_render), [`schedule_export_csv`](#schedule_export_csv), [`component_load`](#component_load), [`component_library_list`](#component_library_list), [`component_save`](#component_save), [`cad_import`](#cad_import), [`image_import`](#image_import), [`cad_layers`](#cad_layers), [`cad_layers_set`](#cad_layers_set), [`cad_explode`](#cad_explode)
-- **Queries**: [`categories_list`](#categories_list), [`levels_list`](#levels_list), [`types_list`](#types_list), [`type_get`](#type_get), [`elements_list`](#elements_list), [`element_get`](#element_get), [`groups_list`](#groups_list), [`measure`](#measure), [`views_list`](#views_list), [`view_get`](#view_get), [`materials_list`](#materials_list), [`material_get`](#material_get), [`schedule_table`](#schedule_table), [`interference_check`](#interference_check), [`material_takeoff`](#material_takeoff)
+- **Project and files**: [`project_new`](#project_new), [`project_open`](#project_open), [`project_save`](#project_save), [`project_info`](#project_info), [`project_info_set`](#project_info_set), [`site_get`](#site_get), [`site_set`](#site_set), [`site_context_import`](#site_context_import), [`undo`](#undo), [`redo`](#redo), [`units_get`](#units_get), [`units_set`](#units_set), [`language_set`](#language_set), [`ifc_import`](#ifc_import), [`skp_import`](#skp_import), [`skp_component_load`](#skp_component_load), [`obj_import`](#obj_import), [`gltf_import`](#gltf_import), [`ifc_export`](#ifc_export), [`sheet_export`](#sheet_export), [`sheets_export_pdf`](#sheets_export_pdf), [`view_export`](#view_export), [`view_render`](#view_render), [`schedule_export_csv`](#schedule_export_csv), [`component_load`](#component_load), [`component_library_list`](#component_library_list), [`component_save`](#component_save), [`cad_import`](#cad_import), [`image_import`](#image_import), [`cad_layers`](#cad_layers), [`cad_layers_set`](#cad_layers_set), [`cad_explode`](#cad_explode)
+- **Queries**: [`categories_list`](#categories_list), [`levels_list`](#levels_list), [`types_list`](#types_list), [`type_get`](#type_get), [`elements_list`](#elements_list), [`elements_filter_selection`](#elements_filter_selection), [`elements_find_instances`](#elements_find_instances), [`element_get`](#element_get), [`groups_list`](#groups_list), [`measure`](#measure), [`views_list`](#views_list), [`view_get`](#view_get), [`view_selection_bounds`](#view_selection_bounds), [`materials_list`](#materials_list), [`material_get`](#material_get), [`schedule_table`](#schedule_table), [`interference_check`](#interference_check), [`material_takeoff`](#material_takeoff)
 - **Creating elements**: [`wall_type_create`](#wall_type_create), [`window_type_create`](#window_type_create), [`wall_create`](#wall_create), [`wall_rectangle_create`](#wall_rectangle_create), [`curtain_type_create`](#curtain_type_create), [`curtain_get`](#curtain_get), [`curtain_grid_set`](#curtain_grid_set), [`curtain_panel_set`](#curtain_panel_set), [`door_create`](#door_create), [`door_type_create`](#door_type_create), [`window_create`](#window_create), [`niche_type_create`](#niche_type_create), [`niche_create`](#niche_create), [`floor_create`](#floor_create), [`floor_opening_add`](#floor_opening_add), [`floor_opening_remove`](#floor_opening_remove), [`ceiling_create`](#ceiling_create), [`roof_create`](#roof_create), [`roof_edge_set`](#roof_edge_set), [`roof_opening_remove`](#roof_opening_remove), [`room_create`](#room_create), [`grid_create`](#grid_create), [`column_create`](#column_create), [`beam_create`](#beam_create), [`columns_at_grids`](#columns_at_grids), [`beams_on_grids`](#beams_on_grids), [`beams_between_columns`](#beams_between_columns), [`grid_frame_create`](#grid_frame_create), [`slab_join_supports`](#slab_join_supports), [`structure_number`](#structure_number), [`brace_create`](#brace_create), [`braces_between_columns`](#braces_between_columns), [`truss_create`](#truss_create), [`bracing_create`](#bracing_create), [`rebar_create`](#rebar_create), [`rebar_typical`](#rebar_typical), [`rebar_copy`](#rebar_copy), [`wall_rebar_create`](#wall_rebar_create), [`slab_rebar_create`](#slab_rebar_create), [`strip_rebar_create`](#strip_rebar_create), [`pile_cap_rebar_create`](#pile_cap_rebar_create), [`pile_rebar_create`](#pile_rebar_create), [`bar_marks_list`](#bar_marks_list), [`bar_marks_update`](#bar_marks_update), [`bar_marks_renumber`](#bar_marks_renumber), [`bar_marking_set`](#bar_marking_set), [`bar_length_check`](#bar_length_check), [`bending_schedule_create`](#bending_schedule_create), [`bar_tag_create`](#bar_tag_create), [`connections_create`](#connections_create), [`analytical_model`](#analytical_model), [`analytical_export`](#analytical_export), [`footing_create`](#footing_create), [`strip_footing_create`](#strip_footing_create), [`foundation_slab_create`](#foundation_slab_create), [`footings_under_columns`](#footings_under_columns), [`strip_footings_under_walls`](#strip_footings_under_walls), [`pile_type_create`](#pile_type_create), [`pile_create`](#pile_create), [`pile_cap_type_create`](#pile_cap_type_create), [`pile_cap_create`](#pile_cap_create), [`pile_caps_under_columns`](#pile_caps_under_columns), [`tie_beams_create`](#tie_beams_create), [`stair_create`](#stair_create), [`stair_check`](#stair_check), [`stair_railings_add`](#stair_railings_add), [`railing_host_set`](#railing_host_set), [`ramp_create`](#ramp_create), [`ramp_check`](#ramp_check), [`roof_check`](#roof_check), [`mass_create`](#mass_create), [`sketch_get`](#sketch_get), [`sketch_set`](#sketch_set), [`mass_floors_set`](#mass_floors_set), [`mass_floors`](#mass_floors), [`mass_type_create`](#mass_type_create), [`sweep_create`](#sweep_create), [`sweep_type_create`](#sweep_type_create), [`sweep_profile_set`](#sweep_profile_set), [`shaft_create`](#shaft_create), [`shaft_type_create`](#shaft_type_create), [`topography_create`](#topography_create), [`topography_points_set`](#topography_points_set), [`topography_type_create`](#topography_type_create), [`pad_create`](#pad_create), [`pad_type_create`](#pad_type_create), [`mass_face_move`](#mass_face_move), [`mass_walls_create`](#mass_walls_create), [`mass_slabs_create`](#mass_slabs_create), [`mass_roof_create`](#mass_roof_create), [`ramp_type_create`](#ramp_type_create), [`railing_create`](#railing_create), [`component_place`](#component_place)
 - **Building services**: [`pipe_create`](#pipe_create), [`conduit_create`](#conduit_create), [`cable_tray_create`](#cable_tray_create), [`cable_tray_type_create`](#cable_tray_type_create), [`valve_place`](#valve_place), [`valve_type_create`](#valve_type_create), [`device_type_create`](#device_type_create), [`lps_conductor_create`](#lps_conductor_create), [`lps_conductor_type_create`](#lps_conductor_type_create), [`earth_ring_create`](#earth_ring_create), [`air_terminal_place`](#air_terminal_place), [`earth_electrode_place`](#earth_electrode_place), [`lps_check`](#lps_check), [`rack_place`](#rack_place), [`data_outlet_place`](#data_outlet_place), [`cabling_list`](#cabling_list), [`systems_list`](#systems_list), [`system_create`](#system_create), [`system_set`](#system_set), [`system_delete`](#system_delete), [`system_assign`](#system_assign), [`circuit_loads`](#circuit_loads), [`mep_fittings`](#mep_fittings), [`mep_connect`](#mep_connect), [`mep_sizing`](#mep_sizing), [`mep_size_apply`](#mep_size_apply), [`pipe_catalog`](#pipe_catalog), [`pipe_series_list`](#pipe_series_list), [`pipe_series_get`](#pipe_series_get), [`pipe_series_import`](#pipe_series_import), [`pipe_series_export`](#pipe_series_export), [`pipe_series_delete`](#pipe_series_delete), [`pipe_type_create`](#pipe_type_create)
 - **Modifying elements**: [`elements_delete`](#elements_delete), [`elements_move`](#elements_move), [`elements_copy`](#elements_copy), [`elements_rotate`](#elements_rotate), [`elements_mirror`](#elements_mirror), [`elements_pin`](#elements_pin), [`element_flip`](#element_flip), [`wall_flip`](#wall_flip), [`elements_turn`](#elements_turn), [`elements_export`](#elements_export), [`elements_paste`](#elements_paste), [`wall_join`](#wall_join), [`wall_attach`](#wall_attach), [`wall_profile_set`](#wall_profile_set), [`wall_profile_slope`](#wall_profile_slope), [`wall_profile_remove`](#wall_profile_remove), [`geometry_join`](#geometry_join), [`geometry_unjoin`](#geometry_unjoin), [`group_create`](#group_create), [`group_ungroup`](#group_ungroup), [`trim_corner`](#trim_corner), [`trim_extend`](#trim_extend), [`element_split`](#element_split), [`element_offset`](#element_offset), [`element_align`](#element_align), [`element_move_end`](#element_move_end), [`grids_align_ends`](#grids_align_ends), [`element_set`](#element_set), [`elements_set`](#elements_set), [`elements_set_type`](#elements_set_type)
 - **Dimensions and text**: [`dimension_create`](#dimension_create), [`tag_move`](#tag_move), [`tag_type_create`](#tag_type_create), [`tag_set`](#tag_set), [`tag_get`](#tag_get), [`view_mark_type_create`](#view_mark_type_create), [`mark_move`](#mark_move), [`dimension_chain_create`](#dimension_chain_create), [`dimension_ordinate_create`](#dimension_ordinate_create), [`dimension_set_value`](#dimension_set_value), [`text_create`](#text_create), [`detail_line_create`](#detail_line_create), [`detail_component_create`](#detail_component_create), [`detail_component_place`](#detail_component_place), [`browser_schemes_list`](#browser_schemes_list), [`browser_scheme_create`](#browser_scheme_create), [`browser_scheme_set`](#browser_scheme_set), [`browser_scheme_delete`](#browser_scheme_delete), [`browser_scheme_use`](#browser_scheme_use), [`browser_tree`](#browser_tree), [`line_styles_list`](#line_styles_list), [`line_style_create`](#line_style_create), [`line_style_set`](#line_style_set), [`line_style_delete`](#line_style_delete), [`filled_region_create`](#filled_region_create), [`masking_region_create`](#masking_region_create), [`filled_region_type_create`](#filled_region_type_create), [`level_mark_create`](#level_mark_create), [`level_mark_type_create`](#level_mark_type_create), [`text_add_leader`](#text_add_leader), [`text_remove_leader`](#text_remove_leader)
-- **Types, components, materials**: [`type_set`](#type_set), [`type_duplicate`](#type_duplicate), [`type_delete`](#type_delete), [`component_create`](#component_create), [`component_get`](#component_get), [`component_param_add`](#component_param_add), [`component_param_set`](#component_param_set), [`component_param_delete`](#component_param_delete), [`component_ref_plane_add`](#component_ref_plane_add), [`component_ref_plane_set`](#component_ref_plane_set), [`component_ref_plane_delete`](#component_ref_plane_delete), [`component_ref_line_add`](#component_ref_line_add), [`component_ref_line_delete`](#component_ref_line_delete), [`component_dimension_add`](#component_dimension_add), [`component_dimension_set`](#component_dimension_set), [`component_dimension_delete`](#component_dimension_delete), [`component_equal_add`](#component_equal_add), [`component_equal_delete`](#component_equal_delete), [`component_piece_add`](#component_piece_add), [`component_piece_set`](#component_piece_set), [`component_piece_delete`](#component_piece_delete), [`component_connector_add`](#component_connector_add), [`component_connector_set`](#component_connector_set), [`component_connector_delete`](#component_connector_delete), [`component_script_set`](#component_script_set), [`component_params_get`](#component_params_get), [`component_params_set`](#component_params_set), [`component_hotspot_move`](#component_hotspot_move), [`material_create`](#material_create), [`material_duplicate`](#material_duplicate), [`material_rename`](#material_rename), [`material_set`](#material_set), [`material_delete`](#material_delete), [`material_texture_set`](#material_texture_set), [`material_texture_clear`](#material_texture_clear), [`fill_patterns_list`](#fill_patterns_list), [`fill_pattern_get`](#fill_pattern_get), [`fill_pattern_create`](#fill_pattern_create), [`fill_pattern_set`](#fill_pattern_set), [`fill_pattern_duplicate`](#fill_pattern_duplicate), [`fill_pattern_delete`](#fill_pattern_delete), [`fill_pattern_import`](#fill_pattern_import), [`fill_pattern_export`](#fill_pattern_export), [`profiles_list`](#profiles_list), [`profile_get`](#profile_get), [`profile_create`](#profile_create), [`profile_set`](#profile_set), [`profile_duplicate`](#profile_duplicate), [`profile_delete`](#profile_delete), [`profile_catalog`](#profile_catalog), [`profile_import`](#profile_import), [`profile_type_create`](#profile_type_create), [`structural_type_for`](#structural_type_for), [`steel_building_create`](#steel_building_create), [`wall_framing_create`](#wall_framing_create), [`paint`](#paint), [`paint_remove`](#paint_remove), [`paints_list`](#paints_list)
+- **Types, components, materials**: [`type_set`](#type_set), [`type_duplicate`](#type_duplicate), [`type_delete`](#type_delete), [`component_create`](#component_create), [`component_get`](#component_get), [`component_type_preview`](#component_type_preview), [`component_parameter_dependencies`](#component_parameter_dependencies), [`component_type_edit`](#component_type_edit), [`component_mesh_dimensions`](#component_mesh_dimensions), [`component_param_add`](#component_param_add), [`component_param_set`](#component_param_set), [`component_param_delete`](#component_param_delete), [`component_ref_plane_add`](#component_ref_plane_add), [`component_ref_plane_set`](#component_ref_plane_set), [`component_ref_plane_delete`](#component_ref_plane_delete), [`component_ref_line_add`](#component_ref_line_add), [`component_ref_line_delete`](#component_ref_line_delete), [`component_dimension_add`](#component_dimension_add), [`component_dimension_set`](#component_dimension_set), [`component_dimension_delete`](#component_dimension_delete), [`component_equal_add`](#component_equal_add), [`component_equal_delete`](#component_equal_delete), [`component_piece_add`](#component_piece_add), [`component_piece_set`](#component_piece_set), [`component_piece_delete`](#component_piece_delete), [`component_connector_add`](#component_connector_add), [`component_connector_set`](#component_connector_set), [`component_connector_delete`](#component_connector_delete), [`component_script_set`](#component_script_set), [`component_params_get`](#component_params_get), [`component_params_set`](#component_params_set), [`component_hotspot_move`](#component_hotspot_move), [`material_create`](#material_create), [`material_guanacaste_load`](#material_guanacaste_load), [`material_guanacaste_import`](#material_guanacaste_import), [`material_duplicate`](#material_duplicate), [`material_rename`](#material_rename), [`material_set`](#material_set), [`material_delete`](#material_delete), [`material_texture_set`](#material_texture_set), [`material_texture_clear`](#material_texture_clear), [`fill_patterns_list`](#fill_patterns_list), [`fill_pattern_get`](#fill_pattern_get), [`fill_pattern_create`](#fill_pattern_create), [`fill_pattern_set`](#fill_pattern_set), [`fill_pattern_duplicate`](#fill_pattern_duplicate), [`fill_pattern_delete`](#fill_pattern_delete), [`fill_pattern_import`](#fill_pattern_import), [`fill_pattern_export`](#fill_pattern_export), [`profiles_list`](#profiles_list), [`profile_get`](#profile_get), [`profile_create`](#profile_create), [`profile_set`](#profile_set), [`profile_duplicate`](#profile_duplicate), [`profile_delete`](#profile_delete), [`profile_catalog`](#profile_catalog), [`profile_import`](#profile_import), [`profile_type_create`](#profile_type_create), [`structural_type_for`](#structural_type_for), [`steel_building_create`](#steel_building_create), [`wall_framing_create`](#wall_framing_create), [`paint`](#paint), [`paint_remove`](#paint_remove), [`paints_list`](#paints_list)
 - **Levels and views**: [`level_create`](#level_create), [`level_set`](#level_set), [`level_delete`](#level_delete), [`level_head_set`](#level_head_set), [`view_create`](#view_create), [`view_set`](#view_set), [`schedule_get`](#schedule_get), [`schedule_set`](#schedule_set), [`view_duplicate`](#view_duplicate), [`view_delete`](#view_delete), [`callout_create`](#callout_create), [`callout_remove`](#callout_remove), [`callouts_list`](#callouts_list), [`sun_position`](#sun_position), [`sun_frames`](#sun_frames), [`sun_presets_list`](#sun_presets_list), [`sun_preset_save`](#sun_preset_save), [`sun_preset_rename`](#sun_preset_rename), [`sun_preset_delete`](#sun_preset_delete), [`sheet_place_view`](#sheet_place_view), [`sheet_remove_viewport`](#sheet_remove_viewport), [`sheet_set`](#sheet_set), [`sheet_fields`](#sheet_fields), [`title_block_create`](#title_block_create), [`component_sheet_piece_add`](#component_sheet_piece_add), [`component_sheet_piece_set`](#component_sheet_piece_set), [`component_sheet_piece_delete`](#component_sheet_piece_delete)
 - **View graphics**: [`view_graphics_get`](#view_graphics_get), [`view_graphics_set`](#view_graphics_set), [`element_override_set`](#element_override_set), [`element_hide_in_view`](#element_hide_in_view), [`filters_list`](#filters_list), [`filter_create`](#filter_create), [`filter_set`](#filter_set), [`filter_delete`](#filter_delete), [`filter_elements`](#filter_elements), [`view_filter_add`](#view_filter_add), [`view_filter_set`](#view_filter_set), [`view_filter_remove`](#view_filter_remove), [`view_filter_move`](#view_filter_move), [`templates_list`](#templates_list), [`template_create`](#template_create), [`template_set`](#template_set), [`template_delete`](#template_delete), [`view_template_apply`](#view_template_apply), [`view_template_assign`](#view_template_assign), [`view_temporary`](#view_temporary), [`view_temporary_apply`](#view_temporary_apply)
 - **Phases**: [`phases_list`](#phases_list), [`phase_create`](#phase_create), [`phase_set`](#phase_set), [`phase_delete`](#phase_delete), [`elements_phase_set`](#elements_phase_set), [`elements_demolish`](#elements_demolish), [`phase_creation_set`](#phase_creation_set), [`phase_filters_list`](#phase_filters_list), [`phase_filter_create`](#phase_filter_create), [`phase_filter_set`](#phase_filter_set), [`phase_filter_delete`](#phase_filter_delete), [`phase_graphics_get`](#phase_graphics_get), [`phase_graphics_set`](#phase_graphics_set)
@@ -33,11 +33,11 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 
 ### `project_open`
 
-*file* — Open a ConstructCraft project (.ccad), replacing the session's project. Damaged files are repaired and the number of repairs reported.
+*file* — Open a Mis Planos project (.misp or legacy .ccad), replacing the session's project. Damaged files are repaired and the number of repairs reported.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
-| `path` | string | required | Path of the .ccad file. |
+| `path` | string | required | Path of the .misp or .ccad file. |
 
 ### `project_save`
 
@@ -209,6 +209,15 @@ No parameters.
 | `sheet` | id or name | required | Sheet id or name. |
 | `format` | string | optional | `pdf`, `svg` or `dxf`. |
 
+### `sheets_export_pdf`
+
+*file* — Export multiple sheets as one vector PDF, keeping their individual page sizes.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `path` | string | required | Path of the combined PDF to write. |
+| `sheets` | [id or name, …] | optional | Sheets by id or name, in page order. Omit to export all by sheet number. |
+
 ### `view_export`
 
 *file* — Export any view with a drawing (plan, elevation, section, 3D view as a hidden-line axonometric, legend, drafting view, diagram or sheet) as a PNG image, as vector SVG or PDF, or as DXF for other CAD programs (by `format`, else by the file extension). The view is drawn at its scale as printed, without temporary hiding, on a page that fits it; sheets keep their paper size. A DXF holds the view at full size in millimeters (a sheet in paper millimeters), each element on the layer of its category (detail lines, and regions with a boundary, on the layer named after their line style; region fills as `SOLID` triangles, their patterns as lines), colors as the nearest color index and line patterns as line types. Elevations, sections and 3D views are written as their visible linework by default (see `hidden_lines`); the result then says `hidden_lines`.
@@ -229,6 +238,7 @@ No parameters.
 |---|---|---|---|
 | `path` | string | required | Path of the image to write (.png, .jpg, .jpeg, .exr or .hdr). |
 | `view` | id or name | required | 3D view id or name. |
+| `preview` | boolean | optional | Render a full-frame preview with at most 640 pixels on the longest side and 8 samples. Cannot be combined with a region; keeps the view's saved settings. |
 | `region` | [id, …] | optional | Render only this rectangle of the image, `[x, y, width, height]` in pixels from its top left corner (inside the image); the rest stays black. |
 | `settings` | JSON | optional | Render settings for this render only, not kept in the view: the fields to change over the view's settings (or the defaults when it has none), shaped and bounded like `render` in `view_set`. |
 
@@ -243,11 +253,11 @@ No parameters.
 
 ### `component_load`
 
-*edit* — Load a component file (.ccomp): its types and missing materials join the project.
+*edit* — Load a Mis Planos component (.ccomp) or fixed Guanacaste 3D mesh family (.g3df). The component types and missing materials join the project in one undo step.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
-| `path` | string | required | Path of the .ccomp file. |
+| `path` | string | required | Path of the .ccomp or .g3df file. |
 
 ### `component_library_list`
 
@@ -366,6 +376,24 @@ No parameters.
 | `type` | id or name | optional | Type id or name: only its instances. |
 | `view` | id or name | optional | View id or name: only the elements the view shows. |
 
+### `elements_filter_selection`
+
+*query* — Count the categories of a set of selected elements and return the ids kept by an optional category filter. Counts describe the input selection.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `ids` | [id, …] | required | Selected element ids. Duplicates count once. |
+| `categories` | [string, …] | optional | Category names to keep (omitted keeps all, an empty array keeps none). |
+
+### `elements_find_instances`
+
+*query* — Find every instance of the types of the given elements, in a view or across the project. An element without a model type matches only itself.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `ids` | [id, …] | required | Element ids whose types to find. |
+| `view` | id or name | optional | Graphical view id or name (omitted searches the entire project). |
+
 ### `element_get`
 
 *query* — An element with all its parameters (`params`, editable with `element_set`) and derived values (length, height, thickness, volume, room area and perimeter; for beams the length after joins and what each end is framed into; for columns and beams the `section`: profile name, area, mass per length with the material's density (null without one), `ix`, `iy`, `wx`, `wy`).
@@ -407,6 +435,15 @@ No parameters.
 |---|---|---|---|
 | `view` | id or name | required | View id or name. |
 
+### `view_selection_bounds`
+
+*query* — Bounds of the part of a selection drawn in a graphical view, including its visibility and detail settings. Returns null bounds when nothing is drawn.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `ids` | [id, …] | required | The selected element ids. |
+| `view` | id or name | required | Graphical view id or name. |
+
 ### `materials_list`
 
 *query* — Materials with their colors and how many types use each.
@@ -437,15 +474,19 @@ No parameters.
 |---|---|---|---|
 | `against` | [string, …] | optional | With `categories`: the other element of a pair must be of one of these (default: any). |
 | `categories` | [string, …] | optional | Check only pairs with an element of one of these categories (default: any). |
+| `level` | id or name | optional | Require at least one element of each pair to have this base level (id or name). |
 | `tolerance` | number | optional | Overlap, in meters, up to which bodies only touch (default 0.002). |
+| `view` | id or name | optional | Use a model view's phase, options and permanent visibility (id or name), independent of crop or cut. |
 
 ### `material_takeoff`
 
-*query* — Add up the volume of each material over the elements of the model: layered walls layer by layer. Demolished elements, the options that are not primary, terrain and conceptual masses are left out.
+*query* — Add up the volume of each material over the elements of the model: layered walls layer by layer. By default, excludes demolished elements and non-primary options. Terrain and conceptual masses are always excluded.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `categories` | [string, …] | optional | Only elements of these categories (default: all). |
+| `level` | id or name | optional | Include elements assigned to this base level (id or name). |
+| `view` | id or name | optional | Use a model view's phase, options and permanent visibility (id or name), independent of crop or cut. |
 
 ## Creating elements
 
@@ -2684,6 +2725,47 @@ No parameters.
 |---|---|---|---|
 | `type` | id or name | required | A type of the component: id or name. |
 
+### `component_type_preview`
+
+*query* — Preview a component type with draft values. Returns an axonometric wire and its overall size in meters. Mesh families use a lightweight envelope.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `type` | id or name | required | Component type id or name. |
+| `formulas` | object | optional | Draft formulas by parameter name. An empty expression removes a formula. |
+| `values` | object | optional | Draft parameter values by name. |
+
+### `component_parameter_dependencies`
+
+*query* — Trace a family parameter through other formulas, reference planes and geometry. Draft formulas are inspected without evaluating or saving them.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `parameter` | string | required | Parameter to inspect. |
+| `type` | id or name | required | Component type id or name. |
+| `formulas` | object | optional | Draft expressions by name. An empty expression removes that link. |
+
+### `component_type_edit`
+
+*edit* — Apply several default parameter values and a name to one family type, or create a new variant from it. Other types keep their values. Optionally assign the result to selected elements of this family in the same undo step.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `type` | id or name | required | Source component type id or name. |
+| `create` | boolean | optional | Make a variant of the source type. |
+| `elements` | [id, …] | optional | Existing unpinned elements of this family to assign to the resulting type. |
+| `formulas` | object | optional | Formulas shared by every type of the family. An empty expression removes a formula. |
+| `name` | string | optional | New name (required when creating a variant). |
+| `values` | object | optional | New default values by parameter name. |
+
+### `component_mesh_dimensions`
+
+*edit* — Add editable size parameters to a generic family made of imported mesh pieces. Flat axes are kept at their original size. Resizing keeps the insertion origin and the source mesh, and applies to every placed type.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `type` | id or name | required | Type of the imported mesh family. |
+
 ### `component_param_add`
 
 *edit* — Add a parameter to a component (to every type, with the same value).
@@ -2969,6 +3051,20 @@ No parameters.
 |---|---|---|---|
 | `color` | [id, …] | optional | Shading color `[r, g, b]`, 0–255 (default light gray). |
 | `name` | string | optional | Name (default: "Material"; a number is added when taken). |
+
+### `material_guanacaste_load`
+
+*edit* — Add the Guanacaste 3D regional and textured material catalog to the project. Embedded color maps travel with the project. Existing materials are kept.
+
+No parameters.
+
+### `material_guanacaste_import`
+
+*edit* — Import a Guanacaste 3D material package (.g3dm). Its base-color image is embedded with its repeat in meters, and the uniform roughness is mapped to an appearance finish.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `path` | string | required | Path of the version 1 .g3dm JSON manifest with its neighboring albedo image. |
 
 ### `material_duplicate`
 
@@ -3383,12 +3479,13 @@ No parameters.
 
 ### `view_duplicate`
 
-*edit* — Copy a view (a copied sheet starts without viewports), in one undo step. With `detailing`, what is drawn in it comes along: detail lines, filled and masking regions, text notes, dimensions (still measuring the same elements), level marks, detail components and imported drawings; the result lists them in `copied`.
+*edit* — Copy a view in one undo step. A copied sheet gets a unique number, is unissued, and starts without viewports unless `placed_views` is enabled. With `detailing`, what is drawn in it comes along: detail lines, filled and masking regions, text notes, dimensions (still measuring the same elements), level marks, detail components and imported drawings; the result lists them in `copied`.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `view` | id or name | required | The view to copy (id or name). |
-| `detailing` | boolean | optional | Copy the elements drawn in the view too (default: only the view). |
+| `detailing` | boolean | optional | Copy the elements drawn in each copied view too (default: only the views). |
+| `placed_views` | boolean | optional | For a sheet, duplicate its placed views and preserve their positions (default: false). |
 
 ### `view_delete`
 

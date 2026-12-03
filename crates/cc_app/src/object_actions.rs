@@ -38,15 +38,29 @@ fn similar_tool(state: &AppState, source: &Element) -> Option<Tool> {
 
 /// Reuse the type and supported placement parameters, never the source's id or host.
 pub fn create_similar(state: &mut AppState) {
-    let Some(source) = similar_source(state).cloned() else { return };
+    let Some(mut source) = similar_source(state).cloned() else { return };
     crate::actions::activate_category_tool(state, source.category());
     let Some(tool) = similar_tool(state, &source) else { return };
     state.set_tool(tool);
+    if matches!(source.kind, ElementKind::Wall(_))
+        && let Some(level) = state.active_level()
+    {
+        state.project().move_top_with_base(&mut source, level);
+    }
     match &source.kind {
         ElementKind::Wall(w) => {
+            use crate::tools::WallMode;
+            state.wall_mode = if w.spline.is_some() {
+                WallMode::Spline
+            } else if w.arc().is_some() {
+                WallMode::Arc
+            } else {
+                WallMode::Line
+            };
             state.wall_height = w.height;
             state.wall_base_offset = w.base_offset;
             state.wall_location_line = w.location_line;
+            state.wall_structural = Some(w.structural);
             let (level, offset) = match w.top {
                 WallTop::Unconnected => (None, 0.0),
                 WallTop::Level { level, offset } => (Some(level), offset),
@@ -242,7 +256,37 @@ pub fn context_menu(response: &Response, ctx: &egui::Context, state: &mut AppSta
             }
             ui.separator();
         }
-        let command = crate::commands::UiCommand::CreateSimilar;
+        use crate::commands::UiCommand;
+        for command in [UiCommand::FilterSelection, UiCommand::ZoomSelection] {
+            if ui.add_enabled(command.unavailable(state).is_none(), egui::Button::new(command.label(state))).clicked() {
+                crate::commands::run(state, ctx, command);
+                ui.close();
+            }
+        }
+        if UiCommand::FamilyTypes.unavailable(state).is_none()
+            && ui.button(UiCommand::FamilyTypes.label(state)).clicked()
+        {
+            crate::commands::run(state, ctx, UiCommand::FamilyTypes);
+            ui.close();
+        }
+        for (label, commands) in [
+            (t!("action-select-instances-menu"), &[UiCommand::SelectInstances, UiCommand::SelectProjectInstances][..]),
+            (t!("group-temporary"), &[UiCommand::TempIsolate, UiCommand::TempHide, UiCommand::TempReset][..]),
+        ] {
+            ui.menu_button(label, |ui| {
+                for &command in commands {
+                    if ui
+                        .add_enabled(command.unavailable(state).is_none(), egui::Button::new(command.label(state)))
+                        .clicked()
+                    {
+                        crate::commands::run(state, ctx, command);
+                        ui.close();
+                    }
+                }
+            });
+        }
+        ui.separator();
+        let command = UiCommand::CreateSimilar;
         if ui
             .add_enabled(
                 command.unavailable(state).is_none(),

@@ -485,6 +485,7 @@ pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
             UiCommand::ExportPdf,
             UiCommand::Dimension(DimensionMode::Aligned),
             UiCommand::Default3D,
+            UiCommand::Render,
             UiCommand::Section,
             UiCommand::CloseInactiveViews,
         ] {
@@ -686,10 +687,12 @@ fn command_buttons(ui: &mut Ui, state: &mut AppState, list: &[UiCommand]) {
 }
 
 fn file_tab(ui: &mut Ui, state: &mut AppState) {
-    use UiCommand::{CloseProject, ExportDxf, ExportIfc, ExportImage, ExportPdf, ExportSvg, New, Open, Save, SaveAs};
+    use UiCommand::{
+        CloseProject, ExportDxf, ExportIfc, ExportImage, ExportPdf, ExportPdfSet, ExportSvg, New, Open, Save, SaveAs,
+    };
     group(ui, t!("group-project"), |ui| command_buttons(ui, state, &[New, Open, Save, SaveAs, CloseProject]));
     group(ui, t!("group-export"), |ui| {
-        command_buttons(ui, state, &[ExportIfc, ExportPdf, ExportSvg, ExportImage, ExportDxf]);
+        command_buttons(ui, state, &[ExportIfc, ExportPdf, ExportPdfSet, ExportSvg, ExportImage, ExportDxf]);
         plugin_file_entries(ui, state, true);
     });
     group(ui, t!("group-settings"), |ui| command_button(ui, state, UiCommand::Preferences));
@@ -731,7 +734,14 @@ fn architecture_tab(ui: &mut Ui, state: &mut AppState) {
         command_button(ui, state, place(Sweep));
         // Components, next to making, editing and loading them (one column of small buttons).
         command_button(ui, state, place(Component));
-        stacks(ui, state, &[&[UiCommand::NewComponent, UiCommand::EditComponent, UiCommand::LoadComponent]]);
+        stacks(
+            ui,
+            state,
+            &[
+                &[UiCommand::NewComponent, UiCommand::EditComponent, UiCommand::LoadComponent],
+                &[UiCommand::FamilyTypes, UiCommand::FamilyNewType],
+            ],
+        );
         command_button(ui, state, UiCommand::ComponentLibrary);
     });
     group(ui, t!("group-datum"), |ui| command_buttons(ui, state, &[place(Grid), UiCommand::AlignGridEnds]));
@@ -905,7 +915,10 @@ fn stacks(ui: &mut Ui, state: &mut AppState, families: &[&[UiCommand]]) {
 
 fn modify_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
-    group(ui, t!("group-selection"), |ui| command_buttons(ui, state, &[Select, SelectInstances]));
+    group(ui, t!("group-selection"), |ui| {
+        command_buttons(ui, state, &[Select, FilterSelection, ZoomSelection]);
+        stacks(ui, state, &[&[SelectInstances, SelectProjectInstances]]);
+    });
     group(ui, t!("group-clipboard"), |ui| clipboard_group(ui, state));
     group(ui, t!("group-modify"), |ui| {
         let transforms: &[UiCommand] = &[Move, CopyElements, Rotate, MirrorPick, MirrorDraw, Array];
@@ -1006,7 +1019,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
             ],
         );
     });
-    group(ui, t!("group-navigate"), |ui| command_button(ui, state, UiCommand::ZoomFit));
+    group(ui, t!("group-navigate"), |ui| command_buttons(ui, state, &[UiCommand::ZoomFit, UiCommand::ZoomSelection]));
     group(ui, t!("group-windows"), |ui| command_button(ui, state, UiCommand::CloseInactiveViews));
 }
 
@@ -1369,8 +1382,9 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
             }
             if selected != type_id {
                 state.tool = state.tool.with_type(selected);
-                // Another type: its own sill again.
+                // Another type: use its default sill and structural intent.
                 state.hosted_sill = None;
+                state.wall_structural = None;
             }
             crate::architectural_types::button(ui, state, category, selected);
             if ui.button(t!("props-edit-type")).clicked() {
@@ -1382,7 +1396,7 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
             Tool::Select => {
                 ui.label(theme::muted(t!("hint-select")));
             }
-            Tool::Wall { .. } => {
+            Tool::Wall { type_id } => {
                 // Straight walls, arcs through a third point, or splines through the points clicked.
                 use crate::tools::WallMode;
                 let mut mode = state.wall_mode;
@@ -1433,6 +1447,12 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
                             ui.selectable_value(location, l, crate::i18n::tr(l.key()));
                         }
                     });
+                let mut structural = state
+                    .wall_structural
+                    .unwrap_or_else(|| state.project().element_type(type_id).is_some_and(|ty| ty.structural_wall()));
+                if ui.checkbox(&mut structural, t!("prop-structural")).changed() {
+                    state.wall_structural = Some(structural);
+                }
                 ui.separator();
                 let hint = match state.wall_mode {
                     WallMode::Line => t!("hint-wall"),
@@ -1694,7 +1714,15 @@ pub fn status_bar(ui: &mut Ui, state: &mut AppState) {
         }
         let n = state.selection.len();
         if n > 0 {
-            ui.label(t!("status-selected", "count" => n));
+            let command = UiCommand::FilterSelection;
+            let count = t!("status-selected", "count" => n);
+            if ui
+                .add_enabled(command.unavailable(state).is_none(), egui::Button::new(count))
+                .on_hover_text(command.label(state))
+                .clicked()
+            {
+                commands::run(state, ui.ctx(), command);
+            }
             ui.separator();
         }
         // What the pointer pre-selects stands in for the message meanwhile.

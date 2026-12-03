@@ -81,6 +81,7 @@ pub struct View2DState {
     pub ppm: f64,
     /// Whether the view has been zoomed to fit at least once (or after "zoom extents").
     pub fitted: bool,
+    selection_fit: Option<(DVec2, DVec2)>,
     /// The pan/zoom of the last fit and the canvas size it fitted: while the
     /// view is left as fitted, a resized canvas fits it again.
     auto_fit: Option<(DVec2, f64, egui::Vec2)>,
@@ -100,6 +101,7 @@ impl Default for View2DState {
             center: DVec2::ZERO,
             ppm: EMPTY_PPM,
             fitted: false,
+            selection_fit: None,
             auto_fit: None,
             back: Vec::new(),
             forward: Vec::new(),
@@ -169,6 +171,15 @@ impl View2DState {
             self.remember();
         }
         self.fitted = false;
+        self.selection_fit = None;
+    }
+
+    /// Fit the selected drawing geometry when the next canvas is laid out.
+    pub fn request_selection_fit(&mut self, bounds: (DVec2, DVec2)) {
+        if self.fitted {
+            self.remember();
+        }
+        self.selection_fit = Some(bounds);
     }
 
     /// Where a view with nothing to fit starts. A view of the model shows
@@ -309,7 +320,13 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
     painter.rect_filled(rect, 0.0, PALETTE.paper);
 
     let st = state.view2d.entry(view_id).or_default();
-    if st.needs_fit(rect) {
+    if let Some((lo, hi)) = st.selection_fit.take() {
+        let center = (lo + hi) * 0.5;
+        // Point-sized annotations still need enough canvas around them to read.
+        let half = ((hi - lo) * 0.5).max(DVec2::splat(f64::from(view.scale.max(1)) / 1000.0));
+        st.fit((center - half, center + half), rect);
+        st.auto_fit = None;
+    } else if st.needs_fit(rect) {
         match drawing.fit_bounds() {
             Some(b) if b.1.distance(b.0) > 0.5 => st.fit(b, rect),
             _ => st.start_empty(view.scale, view.is_drafting()),

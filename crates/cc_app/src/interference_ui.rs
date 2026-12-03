@@ -2,10 +2,11 @@
 //! elements whose bodies overlap; picking one selects both.
 
 use crate::dialog::Dialog;
+use crate::review_filters;
 use crate::state::AppState;
 use crate::t;
 use crate::theme::{self, PALETTE};
-use cc_core::ElementId;
+use cc_core::{Category, ElementId};
 use cc_engine::commands::interference::InterferenceCheck;
 use egui::{Context, RichText, Ui};
 use serde_json::Value;
@@ -15,29 +16,95 @@ pub fn show(ctx: &Context, state: &mut AppState) {
         return;
     }
     let revision = state.session.doc.revision();
-    if state.dialogs.interference_result.as_ref().is_none_or(|(r, _)| *r != revision) {
-        let Ok(out) = state.session.run(InterferenceCheck::default()) else {
-            state.dialogs.interference = false;
-            return;
+    let view = review_filters::model_view(state.project(), state.active_view);
+    let mut filters = state.dialogs.interference_filters;
+    filters.normalize(state.project(), view);
+    let mut against = state.dialogs.interference_against;
+    let scope_view = view.filter(|_| filters.use_view);
+    if filters != state.dialogs.interference_filters
+        || state.dialogs.interference_result.as_ref().is_none_or(|(r, v, _)| (*r, *v) != (revision, scope_view))
+    {
+        let cmd = InterferenceCheck {
+            categories: review_filters::categories(filters.category),
+            against: review_filters::categories(against),
+            level: filters.level_ref(),
+            view: filters.view_ref(view),
+            ..Default::default()
         };
-        state.dialogs.interference_result = Some((revision, out));
+        state.dialogs.interference_result =
+            crate::actions::run_command(state, cmd).map(|out| (revision, scope_view, out));
     }
-    let out = state.dialogs.interference_result.as_ref().map(|r| r.1.clone()).unwrap_or_default();
+    let out = state.dialogs.interference_result.as_ref().map(|r| &r.2);
+    let pairs = out.and_then(|value| value["interferences"].as_array()).map(Vec::as_slice).unwrap_or_default();
     let mut picked = None;
-    let response = Dialog::new("interference", t!("dlg-interference")).width(520.0).show(
+    let mut copy = None;
+    let response = Dialog::new("interference", t!("dlg-interference")).width(540.0).show(
         ctx,
-        |ui| picked = body(ui, &out),
+        |ui| {
+            filters.show_level_and_view(ui, state.project(), view);
+            let supported = |category| Category::MODEL.contains(&category) && category != Category::Rebar;
+            review_filters::show_category(
+                ui,
+                "interference-first",
+                t!("prop-category"),
+                &mut filters.category,
+                supported,
+            );
+            review_filters::show_category(
+                ui,
+                "interference-against",
+                t!("review-against-category"),
+                &mut against,
+                supported,
+            );
+            ui.separator();
+            picked = body(ui, pairs);
+        },
         |f| {
             f.primary(t!("action-close"));
+            if !pairs.is_empty() {
+                copy = Some(f.extra(t!("takeoff-copy")));
+            }
         },
     );
+    let copied = copy.is_some() && response.clicked == copy;
+    if copied {
+        ctx.copy_text(table_text(pairs));
+    }
+    if filters != state.dialogs.interference_filters || against != state.dialogs.interference_against {
+        state.dialogs.interference_filters = filters;
+        state.dialogs.interference_against = against;
+        state.dialogs.interference_result = None;
+        ctx.request_repaint();
+    }
     if let Some(pair) = picked {
         state.selection = pair.into_iter().collect();
     }
-    if picked.is_some() || response.clicked.is_some() || response.dismissed {
+    if picked.is_some() || (response.clicked.is_some() && !copied) || response.dismissed {
         state.dialogs.interference = false;
         state.dialogs.interference_result = None;
     }
+}
+
+fn table_text(pairs: &[Value]) -> String {
+    let fields = ["id", "category", "type", "level"];
+    let headers = ["ID".into(), t!("prop-category"), t!("prop-type"), t!("prop-level")];
+    let header = ["A", "B"].into_iter().flat_map(|side| headers.iter().map(move |h| format!("{side} {h}")));
+    let mut lines = vec![header.collect::<Vec<_>>().join("\t")];
+    for pair in pairs {
+        let cells = ["a", "b"].into_iter().flat_map(|side| {
+            fields.map(|field| {
+                let value = &pair[side][field];
+                if field == "category" {
+                    crate::plugin_form::category_label(value.as_str().unwrap_or_default())
+                } else {
+                    value.as_str().map_or_else(|| value.to_string(), review_filters::clipboard_cell)
+                }
+            })
+        });
+        lines.push(cells.collect::<Vec<_>>().join("\t"));
+    }
+    lines.join("\n")
 }
 
 /// An element of a pair as the list names it.
@@ -49,8 +116,7 @@ fn name(side: &Value) -> String {
 }
 
 /// The list; returns the pair whose button was pressed.
-fn body(ui: &mut Ui, out: &Value) -> Option<[ElementId; 2]> {
-    let pairs = out["interferences"].as_array().map(Vec::as_slice).unwrap_or_default();
+fn body(ui: &mut Ui, pairs: &[Value]) -> Option<[ElementId; 2]> {
     if pairs.is_empty() {
         ui.label(t!("interference-none"));
     } else {

@@ -3898,6 +3898,7 @@ fn wall_command(state: &AppState, level: LevelId, type_id: ElementTypeId, a: DVe
         base_offset: Some(state.wall_base_offset),
         top_offset: Some(state.wall_top_offset),
         top_level: state.wall_top_level.map(|l| Ref::Id(l.0)),
+        structural: state.wall_structural,
         location_line,
         ..Default::default()
     }
@@ -5460,6 +5461,49 @@ mod tests {
         create_wall(&mut state, level, type_id, a, b, 0.5);
         let (_, w) = state.project().walls().find(|(_, w)| w.bulge != 0.0).unwrap();
         assert_eq!((w.start, w.end, w.bulge), (b, a, -0.5));
+    }
+
+    #[test]
+    fn a_similar_wall_keeps_structural_intent_and_translates_top_to_the_new_storey() {
+        use serde_json::json;
+        let mut state = AppState::new(cc_core::Document::new(crate::actions::new_project()));
+        let base = state.project().levels[0].id;
+        let middle = state.project().levels[1].id;
+        let roof = state.session.execute("level_create", json!({"name": "Test roof", "elevation": 15})).unwrap();
+        let roof = LevelId(roof["id"].as_u64().unwrap());
+        let ty = state.project().default_type(Category::Wall).unwrap();
+        let structural = !state.project().element_type(ty).unwrap().structural_wall();
+        let source = state
+            .session
+            .execute(
+                "wall_create",
+                json!({"start": [0, 0], "end": [10, 0], "bulge": 0.2, "type": ty.0,
+                "level": base.0, "top_level": middle.0, "top_offset": -0.1, "structural": structural}),
+            )
+            .unwrap();
+        let source = ElementId(source["id"].as_u64().unwrap());
+        let plan =
+            |state: &AppState, level| state.project().views.values().find(|v| v.level() == Some(level)).unwrap().id;
+        state.active_view = Some(plan(&state, middle));
+        state.selection = [source].into_iter().collect();
+        crate::object_actions::create_similar(&mut state);
+        assert_eq!(state.wall_mode, WallMode::Arc);
+        assert_eq!(state.wall_top_level, Some(roof));
+        create_wall(&mut state, middle, ty, DVec2::new(0.0, 5.0), DVec2::new(10.0, 5.0), 0.3);
+        let (copied, wall) = state.project().walls().last().unwrap();
+        assert_eq!(copied.level, middle);
+        assert_eq!(wall.top, cc_core::WallTop::Level { level: roof, offset: -0.1 });
+        assert_eq!(wall.structural, structural);
+        assert_eq!(wall.bulge, 0.3);
+
+        let model = state.project();
+        let original = model.element(source).unwrap();
+        let source_height = model.wall_height(original, original.as_wall().unwrap());
+        state.active_view = Some(plan(&state, roof));
+        state.selection = [source].into_iter().collect();
+        crate::object_actions::create_similar(&mut state);
+        assert_eq!(state.wall_top_level, None);
+        assert!((state.wall_height - source_height).abs() < 1e-9);
     }
 
     #[test]

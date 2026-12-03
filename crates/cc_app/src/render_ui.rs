@@ -74,7 +74,8 @@ const ZOOM_RATE: f64 = 0.0025;
 /// The quality presets (draft, medium, high): samples per pixel and light bounces.
 const PRESETS: [(u32, u32); 3] = [(32, 4), (128, 8), (512, 12)];
 /// The output sizes offered besides the viewport's.
-const SIZES: [(u32, u32); 4] = [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160)];
+const SIZES: [(u32, u32); 7] =
+    [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160), (1080, 1080), (1080, 1350), (1080, 1920)];
 
 /// Exposure (stops) and tone mapping: how linear light is shown.
 type Mapping = (f64, ToneMap);
@@ -128,6 +129,8 @@ pub struct RenderWindow {
     image: Option<Arc<Image>>,
     /// The settings (exposure and tone mapping aside) of that image.
     rendered: Option<RenderSettings>,
+    /// The last finished image used the temporary preview settings.
+    rendered_preview: bool,
     /// How the picture shown maps the image.
     shown: Option<Mapping>,
     /// A picture waiting to be uploaded, and the texture shown.
@@ -161,6 +164,7 @@ struct Run {
     rx: mpsc::Receiver<(u64, Message)>,
     /// The settings it renders (exposure and tone mapping aside).
     settings: RenderSettings,
+    preview: bool,
     /// A picture has come.
     pictured: bool,
 }
@@ -264,9 +268,23 @@ struct Job {
 
 // ---------------------------------------------------------------- opening
 
-/// Open the window on the active view (when it is a 3D view).
+/// Use the viewport the user is in, then a 3D view previously used in the project.
+pub fn preferred_view(state: &AppState) -> Option<ViewId> {
+    let project = state.project();
+    let can_render = |id| project.view(id).is_some_and(|v| v.kind.takes_render());
+    state.active_view.filter(|id| can_render(*id)).or_else(|| {
+        project
+            .views
+            .values()
+            .filter(|v| v.kind.takes_render())
+            .min_by_key(|v| (!state.view3d.contains_key(&v.id), v.id))
+            .map(|v| v.id)
+    })
+}
+
+/// Open the window from any project view with a renderable 3D camera.
 pub fn open(state: &mut AppState) {
-    if let Some(view) = state.active_view {
+    if let Some(view) = preferred_view(state) {
         open_for(state, view);
     }
 }
@@ -283,16 +301,24 @@ pub fn open_for(state: &mut AppState, view: ViewId) {
     if state.dialogs.render.is_some() {
         return;
     }
-    let Some(ViewKind::ThreeD { camera, .. }) = state.project().view(view).map(|v| &v.kind) else {
+    let Some(resume) = resume_for(state, view) else {
         state.message = t!("why-render-view");
         return;
     };
+    state.dialogs.render = Some(RenderWindow::new(resume));
+}
+
+fn resume_for(state: &AppState, view: ViewId) -> Option<Resume> {
+    let v = state.project().view(view)?;
+    let ViewKind::ThreeD { camera, .. } = v.kind else { return None };
+    if !v.kind.takes_render() {
+        return None;
+    }
     let (camera, fitted, view_size) = match state.view3d.get(&view) {
         Some(v3) => (v3.camera, v3.auto_fitted(), v3.pixel_size.map(clamp_size)),
-        None => (*camera, *camera == CameraState::default(), None),
+        None => (camera, camera == CameraState::default(), None),
     };
-    let resume = Resume { view, camera, fitted, view_size, merge: new_merge_key(view) };
-    state.dialogs.render = Some(RenderWindow::new(resume));
+    Some(Resume { view, camera, fitted, view_size, merge: new_merge_key(view) })
 }
 
 /// A width and height within the limits (the pixels too).
@@ -311,6 +337,7 @@ impl RenderWindow {
             generation: 0,
             image: None,
             rendered: None,
+            rendered_preview: false,
             shown: None,
             pending: None,
             texture: None,
@@ -372,22 +399,26 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     let rendering = w.rendering();
     let has_image = w.image.is_some();
     let region_on = w.region_mode;
-    let mut ids = [usize::MAX; 5];
+    let mut ids = [usize::MAX; 6];
+    let mut camera = None;
     let response =
         crate::dialog::Dialog::new("render-window", t!("render-title", "view" => name)).width(body_width).show(
             ctx,
-            |ui| body(ui, state, &mut w, &settings, picture_size),
+            |ui| camera = body(ui, state, &mut w, &settings, picture_size),
             |f| {
                 ids[0] = f.extra(t!("render-save"));
                 ids[1] = f.toggle(t!("render-region"), region_on);
                 ids[2] = f.primary(t!("action-render"));
                 ids[3] = f.secondary(t!("render-stop"));
                 ids[4] = f.secondary(t!("action-close"));
+                ids[5] = f.extra(t!("render-quick-preview"));
+                f.tip(ids[5], t!("render-quick-preview-tip"));
                 if !has_image || rendering {
                     f.disable(ids[0]);
                 }
                 if rendering {
                     f.disable(ids[2]);
+                    f.disable(ids[5]);
                 } else {
                     f.disable(ids[3]);
                 }
@@ -402,11 +433,16 @@ pub fn show(ctx: &Context, state: &mut AppState) {
                 w.drag = None;
             }
         }
-        Some(i) if i == ids[2] => w.start(ctx, state),
+        Some(i) if i == ids[2] => w.start(ctx, state, false),
         Some(i) if i == ids[3] => w.stop(),
+        Some(i) if i == ids[5] => w.start(ctx, state, true),
         Some(_) => return,
         None if response.dismissed => return,
         None => {}
+    }
+    if let Some(next) = camera.and_then(|id| resume_for(state, id)) {
+        w = RenderWindow::new(next);
+        ctx.request_repaint();
     }
     if w.open_sun {
         // The window waits for Sun Settings; the render, if any, stops.
@@ -429,7 +465,14 @@ fn layout(ctx: &Context) -> (egui::Vec2, f32) {
     (picture.floor(), (picture.x + DIVIDER + RIGHT).floor())
 }
 
-fn body(ui: &mut Ui, state: &mut AppState, w: &mut RenderWindow, settings: &RenderSettings, picture: egui::Vec2) {
+fn body(
+    ui: &mut Ui,
+    state: &mut AppState,
+    w: &mut RenderWindow,
+    settings: &RenderSettings,
+    picture: egui::Vec2,
+) -> Option<ViewId> {
+    let mut camera = None;
     crate::dialog::two_columns(ui, [picture.x, RIGHT], |ui, column| {
         if column == 0 {
             picture_area(ui, w, settings, picture);
@@ -439,9 +482,29 @@ fn body(ui: &mut Ui, state: &mut AppState, w: &mut RenderWindow, settings: &Rend
                 .id_salt("render-settings")
                 .max_height(picture.y + STATUS_H)
                 .auto_shrink([false, true])
-                .show(ui, |ui| settings_column(ui, state, w, settings));
+                .show(ui, |ui| {
+                    camera = camera_row(ui, state, w);
+                    settings_column(ui, state, w, settings);
+                });
         }
     });
+    camera
+}
+
+fn camera_row(ui: &mut Ui, state: &AppState, w: &RenderWindow) -> Option<ViewId> {
+    let project = state.project();
+    let mut selected = w.resume.view;
+    row(ui, &t!("render-camera"), |ui| {
+        ui.add_enabled_ui(!w.rendering(), |ui| {
+            let label = project.view(selected).map(|v| v.name.as_str()).unwrap_or_default();
+            egui::ComboBox::from_id_salt("render-camera").selected_text(label).truncate().show_ui(ui, |ui| {
+                for view in project.views.values().filter(|v| v.kind.takes_render()) {
+                    ui.selectable_value(&mut selected, view.id, &view.name);
+                }
+            });
+        });
+    });
+    (selected != w.resume.view).then_some(selected)
 }
 
 // ---------------------------------------------------------------- picture
@@ -542,7 +605,9 @@ fn picture_area(ui: &mut Ui, w: &mut RenderWindow, settings: &RenderSettings, si
             painter.rect_stroke(shown, 0.0, Stroke::new(1.0, PALETTE.matte_text), egui::StrokeKind::Inside);
             if matches!(w.phase, Phase::Idle | Phase::Failed(_)) {
                 let font = egui::FontId::proportional(14.0);
-                painter.text(shown.center(), egui::Align2::CENTER_CENTER, t!("render-hint"), font, PALETTE.matte_text);
+                let width = (rect.width() - 2.0 * MATTE_MARGIN).clamp(1.0, 340.0);
+                let hint = painter.layout(t!("render-hint"), font, PALETTE.matte_text, width);
+                painter.galley(shown.center() - hint.size() * 0.5, hint, PALETTE.matte_text);
             }
         }
     }
@@ -570,6 +635,13 @@ fn picture_area(ui: &mut Ui, w: &mut RenderWindow, settings: &RenderSettings, si
         let at = egui::pos2(rect.center().x, rect.top() + 4.0);
         painter.text(at, egui::Align2::CENTER_TOP, t!("render-region-hint"), font, PALETTE.matte_text);
     }
+    if let Phase::Rendering { samples, total, .. } = w.phase {
+        let start = rect.left_bottom() + vec2(3.0, -3.0);
+        let end = rect.right_bottom() + vec2(-3.0, -3.0);
+        let progress = (samples as f32 / total.max(1) as f32).clamp(0.0, 1.0);
+        painter.line_segment([start, end], Stroke::new(3.0, PALETTE.border));
+        painter.line_segment([start, start.lerp(end, progress)], Stroke::new(3.0, PALETTE.accent));
+    }
 }
 
 /// `mm:ss`, or `h:mm:ss` past an hour.
@@ -586,6 +658,15 @@ fn status(ui: &mut Ui, w: &RenderWindow, settings: &RenderSettings) {
         |ui| {
             ui.set_min_height(STATUS_H);
             let muted = |text: String| RichText::new(text).color(PALETTE.text_muted);
+            let preview = match &w.run {
+                Some(run) if run.preview => Some(&run.settings),
+                None if w.rendered_preview => w.rendered.as_ref(),
+                _ => None,
+            };
+            if let Some(preview) = preview {
+                ui.label(muted(t!("render-preview-size", "width" => preview.width, "height" => preview.height)));
+                ui.separator();
+            }
             match &w.phase {
                 Phase::Idle => {}
                 Phase::Preparing => {
@@ -605,7 +686,8 @@ fn status(ui: &mut Ui, w: &RenderWindow, settings: &RenderSettings) {
                         t!("render-status", "done" => done, "total" => total, "time" => time)
                     };
                     ui.label(muted(text));
-                    if w.rendered.as_ref().is_some_and(|r| *r != traced(settings)) {
+                    let current = if w.rendered_preview { settings.quick_preview() } else { settings.clone() };
+                    if w.rendered.as_ref().is_some_and(|r| *r != traced(&current)) {
                         ui.label(RichText::new(format!("· {}", t!("render-changed"))).color(PALETTE.text_faint));
                     }
                 }
@@ -883,16 +965,22 @@ fn environment_rows(ui: &mut Ui, state: &mut AppState, w: &mut RenderWindow, s: 
 
 impl RenderWindow {
     /// Start a render of the view as it is now (stopping one running).
-    fn start(&mut self, ctx: &Context, state: &mut AppState) {
+    fn start(&mut self, ctx: &Context, state: &mut AppState, preview: bool) {
         self.run = None;
+        self.remap = None;
         let view_id = self.resume.view;
         let Some(view) = state.project().view(view_id).cloned() else { return };
         let mut settings = view.render.clone().unwrap_or_default();
         settings.repair();
+        if preview {
+            settings = settings.quick_preview();
+        }
         let output = [settings.width, settings.height];
-        let region = self.region.filter(|(_, at)| *at == output).map(|(r, _)| r);
+        let region = self.region.filter(|(_, at)| !preview && *at == output).map(|(r, _)| r);
         // A region is laid over the last image when it has the same size.
-        let base = region.and(self.image.clone()).filter(|i| [i.width, i.height] == output && i.is_valid());
+        let base = region
+            .and(self.image.clone())
+            .filter(|i| !self.rendered_preview && [i.width, i.height] == output && i.is_valid());
         let job = Job {
             geom: state.session.view_geometry(view_id).clone(),
             project: state.project().clone(),
@@ -921,7 +1009,7 @@ impl RenderWindow {
             self.phase = Phase::Failed(t!("render-failed", "error" => t!("render-thread-failed")));
             return;
         }
-        self.run = Some(Run { generation, shared, rx, settings: traced(&settings), pictured: false });
+        self.run = Some(Run { generation, shared, rx, settings: traced(&settings), preview, pictured: false });
     }
 
     /// Stop the render: what is rendered stays (a render with no picture yet
@@ -975,11 +1063,13 @@ impl RenderWindow {
             }
             Message::Finished { image, picture, mapping, samples, total, elapsed, stopped } => {
                 let settings = run.settings.clone();
+                let preview = run.preview;
                 self.run = None;
                 match image {
                     Some(image) => {
                         self.image = Some(Arc::new(image));
                         self.rendered = Some(settings);
+                        self.rendered_preview = preview;
                         if let Some(p) = picture {
                             self.pending = Some(p);
                         }
@@ -1271,13 +1361,14 @@ impl Display {
 fn save_image(state: &mut AppState, w: &RenderWindow) {
     let Some(image) = w.image.clone() else { return };
     let Some(settings) = current(state, w.resume.view) else { return };
-    let name = state.project().view(w.resume.view).map(|v| v.name.clone()).unwrap_or_default();
+    let name = state.project().view(w.resume.view).map(|v| v.name.as_str()).unwrap_or_default();
+    let suffix = if w.rendered_preview { "-preview" } else { "" };
     let dialog = rfd::FileDialog::new()
         .add_filter(t!("file-filter-png"), &["png"])
         .add_filter(t!("file-filter-jpeg"), &["jpg", "jpeg"])
         .add_filter(t!("file-filter-exr"), &["exr"])
         .add_filter(t!("file-filter-hdr"), &["hdr"])
-        .set_file_name(format!("{name}.png"));
+        .set_file_name(format!("{name}{suffix}.png"));
     let Some(mut path) = dialog.save_file() else { return };
     if path.extension().is_none() {
         path.set_extension("png");
@@ -1309,6 +1400,10 @@ pub fn wait(state: &mut AppState) {
 
 #[cfg(test)]
 impl RenderWindow {
+    pub fn view(&self) -> ViewId {
+        self.resume.view
+    }
+
     pub fn phase_done(&self) -> Option<(u32, bool)> {
         match self.phase {
             Phase::Done { samples, stopped, .. } => Some((samples, stopped)),

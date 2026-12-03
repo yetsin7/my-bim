@@ -102,7 +102,7 @@ fn command(
             .ok()
             .and_then(|value| value.as_str().map(str::to_owned)),
         flip: state.interaction.wall_flip,
-        structural: None,
+        structural: state.wall_structural,
     }
 }
 

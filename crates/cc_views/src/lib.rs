@@ -107,7 +107,7 @@ pub fn generate_temporary(
                 _ => (false, false, None),
             };
             let drawn = (view.detail, view.style());
-            let marks = (view.scale, &view.mark_offsets);
+            let marks = (view.scale, Some(view));
             let mut d = plan::plan_drawing(project, geom, *level, *cut_height, (ceiling, structural), marks, drawn);
             joins::merge(project, &mut d);
             let style = view.style();
@@ -127,7 +127,7 @@ pub fn generate_temporary(
             region::regions(&mut d, project, view.id, view.scale);
             detail_component::components(&mut d, project, view.id, view.scale);
             if !ceiling {
-                plan::section_marks(&mut d, project, view.scale);
+                plan::section_marks(&mut d, project, view);
             }
             annotate::plan_annotations(&mut d, project, geom, *level, ceiling, structural, view, label);
             if tags {

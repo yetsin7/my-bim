@@ -202,3 +202,76 @@ fn a_drafting_view_duplicates_with_its_detailing() {
     assert_eq!(list(&copy["copied"]).len(), 1);
     assert_eq!(copy["category"], run(&mut s, "view_get", json!({"view": drafting}))["category"]);
 }
+
+#[test]
+fn sheet_duplicate_keeps_layout_and_duplicates_views_and_detailing_in_one_step() {
+    let mut s = Session::default();
+    let site = site(&mut s);
+    let free_plan = id(&run(&mut s, "view_duplicate", json!({"view": site.plan, "detailing": true})));
+    let drafting = id(&run(&mut s, "view_create", json!({"kind": "drafting", "name": "Stair detail"})));
+    let section = id(&run(&mut s, "view_create", json!({"kind": "section", "start": [0, 2], "end": [5, 2]})));
+    let callout = id(&run(&mut s, "callout_create", json!({"parent": free_plan, "rect": [[0, 0], [2, 2]]})));
+    let sheet = id(&run(&mut s, "view_create", json!({"kind": "sheet"})));
+    run(
+        &mut s,
+        "sheet_set",
+        json!({"sheet": sheet, "number": "A-104", "size": "A2", "portrait": true,
+        "issue_date": "2026-12-02", "fields": {"revision": "A"}}),
+    );
+    for (view, center) in
+        [(free_plan, [190, 160]), (drafting, [110, 310]), (section, [130, 410]), (callout, [180, 270])]
+    {
+        run(&mut s, "sheet_place_view", json!({"sheet": sheet, "view": view, "center": center}));
+    }
+    let original = run(&mut s, "view_get", json!({"view": sheet}));
+    let bare = run(&mut s, "view_duplicate", json!({"view": sheet}));
+    assert_eq!(bare["params"]["viewports"], json!([]));
+    let depth = s.doc.undo_depth();
+    let copy = run(&mut s, "view_duplicate", json!({"view": sheet, "placed_views": true, "detailing": true}));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    assert_ne!(copy["params"]["number"], bare["params"]["number"]);
+    assert_ne!(copy["params"]["number"], original["params"]["number"]);
+    assert_ne!(copy["name"], bare["name"]);
+    assert!(copy["params"]["issue_date"].is_null());
+    for field in ["fields", "portrait", "size", "title_block"] {
+        assert_eq!(copy["params"][field], original["params"][field]);
+    }
+    let placements = copy["placed_copies"].as_array().unwrap();
+    assert_eq!(placements.len(), 4);
+    let original_viewports = original["params"]["viewports"].as_array().unwrap();
+    let copy_viewports = copy["params"]["viewports"].as_array().unwrap();
+    for (i, placement) in placements.iter().enumerate() {
+        assert_eq!(placement["source"], original_viewports[i]["view"]);
+        assert_eq!(placement["id"], copy_viewports[i]["view"]);
+        assert_ne!(placement["id"], placement["source"]);
+        assert_eq!(copy_viewports[i]["center"], original_viewports[i]["center"]);
+    }
+    let plan = id(&placements[0]);
+    let notes = list(&placements[0]["copied"]);
+    assert_eq!(notes.len(), detailing(&site).len());
+    assert!(notes.iter().all(|n| owner(&s, *n) == Some(plan)));
+    assert_eq!(run(&mut s, "view_get", json!({"view": sheet})), original);
+    let section_copy = id(&placements[2]);
+    let callout_copy = id(&placements[3]);
+    assert_eq!(run(&mut s, "view_get", json!({"view": callout_copy}))["callout"]["parent"], plan);
+    assert_eq!(run(&mut s, "view_get", json!({"view": callout}))["callout"]["parent"], free_plan);
+    let marks = |s: &mut Session, plan| {
+        s.drawing(cc_core::ViewId(plan)).unwrap().sections.iter().map(|mark| mark.view.0).collect::<BTreeSet<_>>()
+    };
+    let source_marks = marks(&mut s, free_plan);
+    let copied_marks = marks(&mut s, plan);
+    assert!(source_marks.contains(&section) && !source_marks.contains(&section_copy));
+    assert!(copied_marks.contains(&section_copy) && !copied_marks.contains(&section));
+
+    run(&mut s, "undo", json!({}));
+    assert!(s.project().view(cc_core::ViewId(id(&copy))).is_none());
+    assert!(placements.iter().all(|p| s.project().view(cc_core::ViewId(id(p))).is_none()));
+    assert!(notes.iter().all(|n| owner(&s, *n).is_none()));
+    run(&mut s, "redo", json!({}));
+    assert_eq!(run(&mut s, "view_get", json!({"view": id(&copy)}))["params"], copy["params"]);
+    assert_eq!(marks(&mut s, plan), copied_marks);
+    assert_eq!(
+        fails(&mut s, "view_duplicate", json!({"view": site.plan, "placed_views": true})),
+        ErrorCode::InvalidArguments,
+    );
+}

@@ -35,6 +35,8 @@ pub enum Source {
     Folders,
     /// The 3D CraftHouse library, online.
     Online,
+    /// Fixed mesh families from Guanacaste 3D.
+    Guanacaste,
 }
 
 /// The order of the cards.
@@ -181,6 +183,9 @@ fn outlines(path: &Path) -> Vec<Vec<DVec2>> {
 }
 
 fn kind_label(kind: &str) -> String {
+    if kind.starts_with("lib-guanacaste-kind-") {
+        return tr(kind);
+    }
     ComponentKind::ALL.into_iter().find(|k| format!("{k:?}") == kind).map_or_else(|| kind.to_string(), |k| tr(k.key()))
 }
 
@@ -193,8 +198,13 @@ fn set_source(state: &mut AppState, lib: &mut Library, source: Source) {
     lib.outlines.clear();
     lib.folder = None;
     lib.author = None;
+    lib.kind = None;
     match source {
         Source::Folders => refresh(state, lib),
+        Source::Guanacaste => {
+            lib.entries = crate::guanacaste::entries();
+            lib.errors = 0;
+        }
         Source::Online => {
             lib.entries = state.crafthouse.entries();
             lib.errors = 0;
@@ -212,7 +222,7 @@ fn read_online_again(state: &mut AppState, lib: &mut Library) {
 fn picked_file(state: &AppState, lib: &Library) -> Option<PathBuf> {
     let selected = lib.selected.as_ref()?;
     match lib.source {
-        Source::Folders => Some(selected.clone()),
+        Source::Folders | Source::Guanacaste => Some(selected.clone()),
         Source::Online => state.crafthouse.local(selected).cloned(),
     }
 }
@@ -222,6 +232,7 @@ fn picked_file(state: &AppState, lib: &Library) -> Option<PathBuf> {
 fn select(state: &AppState, lib: &mut Library, path: PathBuf) {
     lib.outlines = match lib.source {
         Source::Folders => outlines(&path),
+        Source::Guanacaste => Vec::new(),
         Source::Online => state.crafthouse.local(&path).map(|p| outlines(p)).unwrap_or_default(),
     };
     lib.selected = Some(path);
@@ -263,7 +274,11 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     }
     // Load into Project, or a card double-clicked.
     if open_now && let Some(path) = picked_file(state, &lib) {
-        crate::actions::load_component_path(state, path);
+        if lib.source == Source::Guanacaste {
+            crate::actions::load_guanacaste_family(state, path);
+        } else {
+            crate::actions::load_component_path(state, path);
+        }
         return;
     }
     state.dialogs.library = Some(lib);
@@ -273,7 +288,7 @@ fn body(ui: &mut Ui, state: &mut AppState, lib: &mut Library, size: egui::Vec2, 
     match lib.source {
         // The folders changed in Preferences: read them again.
         Source::Folders if lib.listed != state.prefs.library_folders => refresh(state, lib),
-        Source::Folders => {}
+        Source::Folders | Source::Guanacaste => {}
         // Read the catalog and download the pictures of the cards in sight and
         // the component picked (see `CraftHouse::sync`).
         Source::Online => {
@@ -309,6 +324,7 @@ fn top_bar(ui: &mut Ui, state: &mut AppState, lib: &mut Library) {
     ui.horizontal(|ui| {
         ui.selectable_value(&mut source, Source::Folders, t!("lib-source-folders"));
         ui.selectable_value(&mut source, Source::Online, t!("lib-source-online"));
+        ui.selectable_value(&mut source, Source::Guanacaste, t!("lib-source-guanacaste"));
         ui.add_space(12.0);
         // Narrower on a small screen, leaving room for the order.
         let width = (ui.available_width() - 280.0).clamp(140.0, 320.0);
@@ -363,6 +379,7 @@ fn shown(lib: &Library) -> Vec<usize> {
             && match lib.source {
                 Source::Folders => lib.folder.as_ref().is_none_or(|f| e.path.starts_with(f)),
                 Source::Online => lib.author.as_ref().is_none_or(|a| &e.author == a),
+                Source::Guanacaste => true,
             }
             && (query.is_empty()
                 || e.component.to_lowercase().contains(&query)
@@ -394,6 +411,12 @@ fn sidebar(ui: &mut Ui, state: &mut AppState, lib: &mut Library) {
                 }
                 if ui.add(egui::Button::new(t!("lib-manage-folders")).min_size(full)).clicked() {
                     crate::preferences::open(state, crate::preferences::Section::FileLocations);
+                }
+            }
+            Source::Guanacaste => {
+                ui.add(egui::Label::new(theme::muted(t!("lib-guanacaste-about")).size(11.5)).wrap());
+                if ui.add(egui::Button::new(t!("lib-guanacaste-site")).min_size(full)).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(crate::guanacaste::SITE));
                 }
             }
             Source::Online => {
@@ -446,6 +469,7 @@ fn filters(ui: &mut Ui, state: &AppState, lib: &mut Library) {
         }
     }
     match lib.source {
+        Source::Guanacaste => {}
         Source::Folders => {
             let folders = &state.prefs.library_folders;
             if lib.folder.as_ref().is_some_and(|f| !folders.contains(f)) {
@@ -563,7 +587,7 @@ fn one_line(ui: &Ui, text: RichText, width: f32) -> std::sync::Arc<egui::Galley>
 /// are none.
 fn grid(ui: &mut Ui, state: &mut AppState, lib: &mut Library, open_now: &mut bool) {
     let status = match lib.source {
-        Source::Folders => None,
+        Source::Folders | Source::Guanacaste => None,
         Source::Online => Some(state.crafthouse.status()),
     };
     match status {
@@ -669,6 +693,7 @@ fn card_ui(ui: &mut Ui, state: &mut AppState, lib: &mut Library, index: usize, s
         // Only the cards in sight get a thumbnail; online, their catalog pictures are downloaded for it.
         let (shown, file) = match lib.source {
             Source::Folders => (None, Some(path.clone())),
+            Source::Guanacaste => (None, crate::guanacaste::thumbnail_file(&path, selected)),
             Source::Online => {
                 if let FileStatus::Failed(message) = state.crafthouse.file_status(&path) {
                     failed = Some(message);
@@ -785,6 +810,7 @@ fn details(ui: &mut Ui, state: &mut AppState, lib: &mut Library) {
         let (rect, _) = ui.allocate_exact_size(vec2(width, width * 2.0 / 3.0), Sense::hover());
         let (shown, file) = match lib.source {
             Source::Folders => (None, Some(e.path.clone())),
+            Source::Guanacaste => (None, crate::guanacaste::thumbnail_file(&e.path, true)),
             Source::Online => online_picture(state, &e.path, e.thumbnail.as_deref()),
         };
         picture(ui, state, lib, rect, shown.as_deref(), file.as_deref(), CornerRadius::same(4));
@@ -792,12 +818,14 @@ fn details(ui: &mut Ui, state: &mut AppState, lib: &mut Library) {
         ui.add_space(4.0);
         ui.add(egui::Label::new(theme::title(&e.component)).wrap());
         // A folder's component says where its file is; an online one, who made it.
-        let origin = if lib.source == Source::Online { e.author.clone() } else { e.path.display().to_string() };
+        let origin = if lib.source != Source::Folders { e.author.clone() } else { e.path.display().to_string() };
         let line = if origin.is_empty() { kind_label(&e.kind) } else { format!("{} · {origin}", kind_label(&e.kind)) };
         ui.add(egui::Label::new(theme::muted(line).size(11.5)).truncate());
         ui.add_space(4.0);
-        let (rect, _) = ui.allocate_exact_size(vec2(width, 110.0), Sense::hover());
-        thumbnail(ui, rect, &lib.outlines);
+        if lib.source != Source::Guanacaste {
+            let (rect, _) = ui.allocate_exact_size(vec2(width, 110.0), Sense::hover());
+            thumbnail(ui, rect, &lib.outlines);
+        }
         if lib.source == Source::Online {
             let text = match state.crafthouse.file_status(&e.path) {
                 FileStatus::Downloading => Some(theme::muted(t!("lib-online-downloading"))),

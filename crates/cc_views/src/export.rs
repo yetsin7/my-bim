@@ -213,6 +213,27 @@ fn rgb(c: [u8; 3]) -> String {
 
 /// PDF document (one page) of `drawing` on a sheet of `paper` millimeters.
 pub fn to_pdf(drawing: &Drawing2D, paper: DVec2) -> Vec<u8> {
+    to_pdf_pages([(drawing, paper)])
+}
+
+/// Vector PDF of sheets in the given order, with each page's size in millimeters.
+pub fn to_pdf_pages<'a>(pages: impl IntoIterator<Item = (&'a Drawing2D, DVec2)>) -> Vec<u8> {
+    let mut objects = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        Vec::new(), // Page tree, filled after the page numbers are known.
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec(),
+    ];
+    let mut children = Vec::new();
+    for (drawing, paper) in pages {
+        children.push(format!("{} 0 R", objects.len() + 1));
+        append_pdf_page(&mut objects, drawing, paper);
+    }
+    objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {} >>", children.join(" "), children.len()).into_bytes();
+    objects.push(b"<< /Producer (Mis Planos) >>".to_vec());
+    pdf_document(&objects)
+}
+
+fn append_pdf_page(objects: &mut Vec<Vec<u8>>, drawing: &Drawing2D, paper: DVec2) {
     const PT_PER_MM: f64 = 72.0 / 25.4;
     let mut alphas: Vec<u8> = Vec::new();
     // Pictures as image objects: size, compressed RGB and, when not opaque, compressed alpha.
@@ -319,24 +340,22 @@ pub fn to_pdf(drawing: &Drawing2D, paper: DVec2) -> Vec<u8> {
     for (i, a) in alphas.iter().enumerate() {
         let _ = write!(ext, "/GS{i} << /Type /ExtGState /ca {} >> ", num(*a as f64 / 255.0));
     }
-    // Objects 1 to 5 are fixed; each picture takes two numbers from 6 (the image, then its alpha mask).
-    let picture_object = |i: usize| 6 + 2 * i;
+    // Page and content objects come first, then each picture and its alpha mask.
+    let content_object = objects.len() + 2;
+    let picture_object = |i: usize| content_object + 1 + 2 * i;
     let xobjects: String = (0..pictures.len()).map(|i| format!("/Im{i} {} 0 R ", picture_object(i))).collect();
-    let mut objects: Vec<Vec<u8>> = vec![
-        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+    objects.push(
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 5 0 R >> /ExtGState << {ext}>> /XObject << {xobjects}>> >> /Contents 4 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >> /ExtGState << {ext}>> /XObject << {xobjects}>> >> /Contents {content_object} 0 R >>",
             num(w),
             num(h)
         )
         .into_bytes(),
-    ];
+    );
     let mut stream = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
-    stream.extend(&content);
+    stream.extend(content);
     stream.extend(b"\nendstream");
     objects.push(stream);
-    objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
     for (i, (pw, ph, rgb, alpha)) in pictures.iter().enumerate() {
         let image_stream = |extra: &str, color: &str, data: &[u8]| {
             let mut o = format!(
@@ -356,8 +375,9 @@ pub fn to_pdf(drawing: &Drawing2D, paper: DVec2) -> Vec<u8> {
             None => b"<< >>".to_vec(),
         });
     }
-    objects.push(b"<< /Producer (ConstructCraft) >>".to_vec());
+}
 
+fn pdf_document(objects: &[Vec<u8>]) -> Vec<u8> {
     let mut out: Vec<u8> = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
     let mut offsets = Vec::new();
     for (i, body) in objects.iter().enumerate() {

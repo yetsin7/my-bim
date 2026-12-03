@@ -1102,6 +1102,114 @@ fn component_library_loads_a_component() {
     assert!(matches!(harness.state().tool, crate::tools::Tool::Hosted { .. }), "doors are placed in walls");
 }
 
+#[test]
+fn zoom_to_selection_frames_the_visible_wall_and_preserves_zoom_history() {
+    let mut state = sample_state();
+    let plan = state.project().views_of(cc_core::ViewCategory::FloorPlan).next().unwrap().id;
+    state.active_view = Some(plan);
+    let (wall, w) = state.project().walls().find(|(e, _)| e.level == state.active_level().unwrap()).unwrap();
+    let expected = (w.start + w.end) * 0.5;
+    state.selection.insert(wall.id);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        if let Some(view) = state.active_view {
+            crate::canvas::show(ui, state, view);
+        }
+    });
+    let before = harness.state().view2d[&plan].center;
+    let history_depth = harness.state().session.doc.undo_depth();
+    let ctx = egui::Context::default();
+    crate::commands::run(harness.state_mut(), &ctx, crate::commands::UiCommand::ZoomSelection);
+    harness.run();
+    let view = &harness.state().view2d[&plan];
+    assert!(view.center.distance(expected) < 0.4, "center {:?}, wall {expected:?}", view.center);
+    assert!(view.nav().back, "the previous pan and zoom can be restored");
+    assert!(view.center.distance(before) > 0.2);
+    assert_eq!(harness.state().session.doc.undo_depth(), history_depth);
+}
+
+#[test]
+fn selection_status_filters_categories_and_cancel_keeps_the_selection() {
+    let mut state = sample_state();
+    let (wall, _) = state.project().walls().next().unwrap();
+    let wall = wall.id;
+    let door = state.project().elements.values().find(|e| e.category() == cc_core::Category::Door).unwrap().id;
+    let original: std::collections::BTreeSet<_> = [wall, door].into_iter().collect();
+    state.selection.clone_from(&original);
+    let depth = state.session.doc.undo_depth();
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 720.0), egui::Theme::Light, |ui, state| {
+        crate::ribbon::status_bar(ui, state);
+        crate::selection_filter::show(ui.ctx(), state);
+    });
+    harness.get_by_label(&t!("status-selected", "count" => 2)).click();
+    harness.run();
+    let wall_label = crate::actions::t_category(cc_core::Category::Wall);
+    harness.get_by_label(&wall_label).click();
+    harness.run();
+    harness.get_by_label(&t!("selection-kept-count", "count" => 1, "total" => 2));
+    assert_eq!(harness.state().selection, original, "choices stay in the dialog until Apply");
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().selection, original);
+
+    harness.get_by_label(&t!("status-selected", "count" => 2)).click();
+    harness.run();
+    harness.get_by_label(&t!("selection-mark-none")).click();
+    harness.run();
+    harness.get_by_label(&wall_label).click();
+    harness.run();
+    harness.get_by_label(&t!("action-apply")).click();
+    harness.run();
+    assert_eq!(harness.state().selection, [wall].into_iter().collect());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    assert!(harness.state().dialogs.selection_filter.is_none());
+}
+
+#[test]
+fn guanacaste_shelf_lists_the_pinned_library_and_filters_the_catalog() {
+    let mut state = sample_state();
+    crate::library::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1100.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::library::show(ui.ctx(), state)
+    });
+    harness.get_by_label(&t!("lib-source-guanacaste")).click();
+    harness.run();
+    let lib = harness.state().dialogs.library.as_ref().unwrap();
+    assert_eq!(lib.source, crate::library::Source::Guanacaste);
+    assert_eq!(lib.entries.len(), 18);
+    assert_eq!(lib.entries.iter().filter(|e| e.kind == "lib-guanacaste-kind-rock").count(), 4);
+    harness.get_by_label(&t!("lib-guanacaste-kind-rock")).click();
+    harness.run();
+    assert_eq!(harness.state().dialogs.library.as_ref().unwrap().kind.as_deref(), Some("lib-guanacaste-kind-rock"));
+    assert!(harness.query_by_label_contains(&t!("lib-guanacaste-sedan")).is_none());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn native_project_drop_preserves_unsaved_work() {
+    #[derive(Debug)]
+    struct Drop(std::path::PathBuf);
+
+    impl egui::DroppedFile for Drop {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            panic!("the native project opener uses the path")
+        }
+    }
+
+    let mut state = sample_state();
+    state.session.execute("project_info_set", serde_json::json!({ "name": "Edición pendiente" })).unwrap();
+    let path = std::env::temp_dir().join("native-project.MISP");
+    let ctx = egui::Context::default();
+    let input = egui::RawInput { dropped_files: vec![std::sync::Arc::new(Drop(path.clone()))], ..Default::default() };
+    ctx.run_ui(input, |ui| crate::cad_ui::dropped_files(ui.ctx(), &mut state)).textures_delta.clear();
+    assert!(matches!(&state.dialogs.confirm, Some(crate::state::PendingAction::OpenPath(open)) if open == &path));
+    assert_eq!(state.project().info.name, "Edición pendiente");
+    assert!(!crate::jobs::busy(&state));
+}
+
 /// A catalog entry of the online library, as `crafthouse::parse_catalog` gives it.
 fn online_entry(file: &str, component: &str) -> crate::library::Entry {
     crate::library::Entry {
@@ -6433,28 +6541,69 @@ fn render_harness(state: AppState) -> Harness<'static, AppState> {
     })
 }
 
-/// *View → Render* is on the View tab, unavailable (with its reason) outside
-/// 3D views, and names the engine command that renders without the window.
+/// Render opens from a plan, selects a renderable camera and can switch
+/// cameras without changing the project's active drawing.
 #[test]
-fn render_needs_a_3d_view() {
+fn render_opens_from_a_plan_and_switches_cameras() {
     use crate::commands::UiCommand;
     let mut state = sample_state();
     let plan = sample_view(&state, cc_core::View::is_plan);
     let three_d = sample_view(&state, |v| matches!(v.kind, cc_core::ViewKind::ThreeD { .. }));
+    let named = "Courtyard camera";
+    let other = state.session.execute("view_create", serde_json::json!({"kind": "three_d", "name": named})).unwrap();
+    let other = cc_core::ViewId(other["id"].as_u64().unwrap());
     state.active_view = Some(plan);
-    state.ribbon_tab = RibbonTab::View;
-    assert_eq!(UiCommand::Render.unavailable(&state), Some(t!("why-render-view")));
+    state.ribbon_tab = RibbonTab::Architecture;
+    assert_eq!(UiCommand::Render.unavailable(&state), None);
     assert_eq!(UiCommand::Render.engine(), Some("view_render"));
     let label = t!("action-render");
     let harness = ribbon_harness(state, 1600.0);
     let disabled = harness.get_by_role_and_label(Role::Button, &label).accesskit_node().is_disabled();
-    assert!(disabled, "disabled on a plan");
+    assert!(!disabled, "enabled from the quick access toolbar on a plan");
     let mut state = harness.into_state();
-    state.active_view = Some(three_d);
-    assert_eq!(UiCommand::Render.unavailable(&state), None);
-    let harness = ribbon_harness(state, 1600.0);
-    let disabled = harness.get_by_role_and_label(Role::Button, &label).accesskit_node().is_disabled();
-    assert!(!disabled, "enabled on a 3D view");
+    let first_camera = state.project().view(three_d).unwrap().name.clone();
+    crate::commands::run(&mut state, &egui::Context::default(), UiCommand::Render);
+    assert_eq!(state.dialogs.render.as_ref().unwrap().view(), three_d);
+    let depth = state.session.doc.undo_depth();
+    let mut harness = render_harness(state);
+    harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|node| node.value().as_deref() == Some(first_camera.as_str()))
+        .expect("camera picker")
+        .click();
+    harness.run();
+    harness.get_by_label(named).click();
+    harness.run();
+    assert_eq!(harness.state().dialogs.render.as_ref().unwrap().view(), other);
+    assert_eq!(harness.state().active_view, Some(plan));
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+}
+
+#[test]
+fn quick_preview_keeps_the_views_final_settings() {
+    let mut state = sample_state();
+    let view = open_render_window(
+        &mut state,
+        Some(serde_json::json!({"width": 800, "height": 400, "samples": 20, "max_depth": 6})),
+    );
+    let depth = state.session.doc.undo_depth();
+    let mut harness = render_harness(state);
+    harness.get_by_label(&t!("render-quick-preview")).click();
+    harness.step();
+    crate::render_ui::wait(harness.state_mut());
+    harness.run();
+    let state = harness.state();
+    let window = state.dialogs.render.as_ref().unwrap();
+    assert_eq!(window.phase_done(), Some((8, false)));
+    let image = window.image().unwrap();
+    assert_eq!((image.width, image.height), (640, 320));
+    assert!(image.pixels.iter().any(|p| p.iter().any(|c| *c > 0.0)));
+    let final_quality = state.project().view(view).unwrap().render.as_ref().unwrap();
+    assert_eq!(
+        (final_quality.width, final_quality.height, final_quality.samples, final_quality.max_depth),
+        (800, 400, 20, 6)
+    );
+    assert_eq!(state.session.doc.undo_depth(), depth);
 }
 
 /// The window shows its three sections; a change writes the view's render
@@ -7957,6 +8106,9 @@ fn the_material_takeoff_lists_and_copies_the_materials() {
     harness.get_by_role_and_label(Role::Button, &t!("dlg-takeoff")).click();
     harness.run();
     assert!(harness.query_by_label(&t!("takeoff-material")).is_some());
+    harness.get_by_label(&t!("review-category-breakdown")).click();
+    harness.run();
+    assert!(harness.state().dialogs.takeoff_breakdown);
     harness.get_by_label(&t!("takeoff-copy")).click();
     harness.run();
     assert!(harness.state().dialogs.takeoff, "copying keeps the window open");
@@ -8043,4 +8195,150 @@ fn double_click_on_a_wall_opens_its_editor() {
         }
     }
     assert_eq!(harness.state().dialogs.type_editor, Some(ty));
+}
+
+#[test]
+fn family_type_dialog_stages_changes_and_creates_a_dimensioned_variant() {
+    use cc_core::{Category, ElementTypeId, TypeData};
+    use serde_json::json;
+
+    let mut state = sample_state();
+    let create = state
+        .session
+        .execute(
+            "component_create",
+            json!({
+                "name":"Test family",
+                "def":{"params":[{"name":"Width","value":1.2}],"items":[{"name":"Body","shape":{"Box":{
+                    "x":"0","y":"0","z":"0","width":"Width","depth":"0.5","height":"0.4"
+                }}}]}
+            }),
+        )
+        .unwrap();
+    let tid = ElementTypeId(create["id"].as_u64().unwrap());
+    let original_count = state.project().types_of(Category::Component).count();
+    crate::component_env::open(&mut state, tid);
+    let depth = state.session.doc.undo_depth();
+    crate::family_types::open(&mut state, tid, false);
+    let mut harness = themed_harness(state, egui::vec2(1120.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::family_types::show(ui.ctx(), state);
+    });
+
+    harness.get_by_role_and_label(Role::Button, &t!("action-family-new-type")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+
+    crate::family_types::open(harness.state_mut(), tid, true);
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.get_by_role_and_label(Role::TextInput, &t!("family-type-name")).type_text("Long variant");
+    harness.run();
+    let width = harness.get_by_role_and_label(Role::SpinButton, "Width");
+    width.focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.query_all_by_role(Role::SpinButton).find(|n| n.is_focused()).unwrap().type_text(&length_text(1.8));
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-family-preview")).click();
+    harness.run();
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+
+    assert!(harness.state().dialogs.family_types.is_none());
+    let env = harness.state().component_env.as_ref().unwrap();
+    let ty = harness.state().project().element_type(env.type_id).unwrap();
+    assert_ne!(ty.id, tid);
+    assert_eq!(ty.name, "Long variant");
+    let TypeData::Component { def, .. } = &ty.data else { panic!("expected component") };
+    assert!((def.param("Width").unwrap().value - 1.8).abs() < 1e-9);
+    assert_eq!(harness.state().project().types_of(Category::Component).count(), original_count + 1);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+}
+
+#[test]
+fn family_formula_field_updates_preview_before_saving() {
+    use cc_core::{ElementTypeId, TypeData};
+    use serde_json::json;
+
+    let mut state = sample_state();
+    let create = state
+        .session
+        .execute(
+            "component_create",
+            json!({
+                "name":"Proportional case",
+                "def":{"params":[{"name":"Width","value":1.2},{"name":"Depth","value":0.4}],
+                    "items":[{"name":"Body","shape":{"Box":{
+                        "x":"0","y":"0","z":"0","width":"Width","depth":"Depth","height":"0.4"
+                    }}}]}
+            }),
+        )
+        .unwrap();
+    let tid = ElementTypeId(create["id"].as_u64().unwrap());
+    let depth = state.session.doc.undo_depth();
+    crate::family_types::open(&mut state, tid, false);
+    let mut harness = themed_harness(state, egui::vec2(1120.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::family_types::show(ui.ctx(), state);
+    });
+    harness.get_by_label(&t!("family-formulas")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::TextInput, "Depth").focus();
+    harness.run();
+    harness.get_by_role_and_label(Role::TextInput, "Depth").type_text("Width / 2");
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-family-preview")).click();
+    harness.run();
+    assert!(harness.query_by_label(&cc_views::format::length(0.6)).is_some());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+    let ty = harness.state().project().element_type(tid).unwrap();
+    let TypeData::Component { def, .. } = &ty.data else { panic!("expected family") };
+    assert_eq!(def.formulas["Depth"], "Width / 2");
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+}
+
+#[test]
+fn family_dependencies_can_be_followed_and_parameters_filtered() {
+    use cc_core::ElementTypeId;
+    use serde_json::json;
+
+    let mut state = sample_state();
+    let create = state.session.execute("component_create", json!({
+        "name":"Case with linked dimensions",
+        "def":{"params":[{"name":"Width","value":1.2},{"name":"Depth","value":0.4},{"name":"Height","value":0.4}],
+            "formulas":{"Depth":"Width / 2","Height":"Depth / 2"},
+            "items":[{"name":"Case body","shape":{"Box":{
+                "x":"0","y":"0","z":"0","width":"Width","depth":"Depth","height":"Height"
+            }}}]}
+    })).unwrap();
+    let tid = ElementTypeId(create["id"].as_u64().unwrap());
+    let depth = state.session.doc.undo_depth();
+    crate::family_types::open(&mut state, tid, false);
+    let mut harness = themed_harness(state, egui::vec2(1120.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::family_types::show(ui.ctx(), state);
+    });
+
+    harness.get_by_label(&t!("family-dependencies")).click();
+    harness.run();
+    assert!(harness.query_by_label(&t!("family-dependency-outputs")).is_some());
+    assert!(harness.query_by_label(&t!("family-dependency-indirect")).is_some());
+    harness.get_by_role_and_label(Role::Button, "Height").click();
+    harness.run();
+    assert!(harness.query_by_label("Height = Depth / 2").is_some());
+
+    harness.get_by_label(&t!("type-parameters")).click();
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::SpinButton, "Width").is_some());
+    harness.get_all_by_role(Role::TextInput).nth(1).unwrap().focus();
+    harness.run();
+    harness.get_all_by_role(Role::TextInput).nth(1).unwrap().type_text("depth");
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::SpinButton, "Width").is_none());
+    assert!(harness.query_by_label("Depth").is_some());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
 }

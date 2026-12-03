@@ -1,0 +1,311 @@
+[
+  {
+    "id": "nicaragua-block-grey",
+    "name": "Bloque de concreto 20×20×40",
+    "cls": "Masonry",
+    "color": [
+      0.42,
+      0.42,
+      0.4
+    ],
+    "roughness": 0.95
+  },
+  {
+    "id": "nicaragua-brick-clay",
+    "name": "Ladrillo de barro cocido",
+    "cls": "Masonry",
+    "color": [
+      0.51,
+      0.19,
+      0.095
+    ],
+    "roughness": 0.93
+  },
+  {
+    "id": "nicaragua-repello",
+    "name": "Repello de mortero cemento-arena",
+    "cls": "Mortar",
+    "color": [
+      0.59,
+      0.57,
+      0.52
+    ],
+    "roughness": 0.97
+  },
+  {
+    "id": "nicaragua-fino",
+    "name": "Fino de pared blanco",
+    "cls": "Paint",
+    "color": [
+      0.83,
+      0.81,
+      0.76
+    ],
+    "roughness": 0.91
+  },
+  {
+    "id": "nicaragua-ceramic-terracotta",
+    "name": "Cerámica terracota mate",
+    "cls": "Ceramic",
+    "color": [
+      0.49,
+      0.21,
+      0.12
+    ],
+    "roughness": 0.78
+  },
+  {
+    "id": "nicaragua-porcelain-cream",
+    "name": "Porcelanato crema brillante",
+    "cls": "Ceramic",
+    "color": [
+      0.72,
+      0.66,
+      0.54
+    ],
+    "roughness": 0.14
+  },
+  {
+    "id": "nicaragua-roof-tiles",
+    "name": "Teja de barro rojiza",
+    "cls": "Ceramic",
+    "color": [
+      0.48,
+      0.19,
+      0.11
+    ],
+    "roughness": 0.87
+  },
+  {
+    "id": "nicaragua-stone-river",
+    "name": "Piedra de río natural",
+    "cls": "Stone",
+    "color": [
+      0.38,
+      0.36,
+      0.32
+    ],
+    "roughness": 0.84
+  },
+  {
+    "id": "nicaragua-paving",
+    "name": "Adoquín gris exterior",
+    "cls": "Concrete",
+    "color": [
+      0.35,
+      0.36,
+      0.34
+    ],
+    "roughness": 0.92
+  },
+  {
+    "id": "nicaragua-polished-cement",
+    "name": "Piso de concreto afinado",
+    "cls": "Concrete",
+    "color": [
+      0.51,
+      0.5,
+      0.46
+    ],
+    "roughness": 0.33
+  },
+  {
+    "id": "nicaragua-pvc-white",
+    "name": "PVC blanco satinado",
+    "cls": "Plastic",
+    "color": [
+      0.72,
+      0.72,
+      0.69
+    ],
+    "roughness": 0.32
+  },
+  {
+    "id": "nicaragua-galvanized",
+    "name": "Acero galvanizado",
+    "cls": "Metal",
+    "color": [
+      0.56,
+      0.59,
+      0.6
+    ],
+    "roughness": 0.42
+  },
+  {
+    "id": "nicaragua-gypsum",
+    "name": "Panel gypsum blanco",
+    "cls": "Gypsum",
+    "color": [
+      0.82,
+      0.81,
+      0.78
+    ],
+    "roughness": 0.93
+  },
+  {
+    "id": "nicaragua-plywood",
+    "name": "Plywood natural",
+    "cls": "Wood",
+    "color": [
+      0.46,
+      0.31,
+      0.17
+    ],
+    "roughness": 0.62
+  },
+  {
+    "id": "nicaragua-dark-aluminium",
+    "name": "Aluminio negro mate",
+    "cls": "Metal",
+    "color": [
+      0.04,
+      0.044,
+      0.045
+    ],
+    "roughness": 0.53
+  },
+  {
+    "id": "retaining-backfill-earth",
+    "name": "Tierra de relleno compactado",
+    "cls": "Earth",
+    "roughness": 0.98,
+    "texture": "ground108",
+    "repeat": 1.2
+  },
+  {
+    "id": "plaster-white",
+    "name": "Estuco blanco texturizado",
+    "cls": "Paint",
+    "roughness": 0.9,
+    "texture": "plaster001",
+    "repeat": 1.0
+  },
+  {
+    "id": "concrete-smooth",
+    "name": "Concreto visto liso",
+    "cls": "Concrete",
+    "roughness": 0.82,
+    "texture": "concrete046",
+    "repeat": 2.4
+  },
+  {
+    "id": "concrete-board",
+    "name": "Concreto visto con tablilla",
+    "cls": "Concrete",
+    "roughness": 0.85,
+    "texture": "concrete034",
+    "repeat": 1.1
+  },
+  {
+    "id": "concrete-polished",
+    "name": "Concreto pulido",
+    "cls": "Concrete",
+    "roughness": 0.3,
+    "texture": "concrete046",
+    "repeat": 2.4
+  },
+  {
+    "id": "brick-red",
+    "name": "Ladrillo rojo",
+    "cls": "Masonry",
+    "roughness": 0.9,
+    "texture": "bricks105",
+    "repeat": 2.4
+  },
+  {
+    "id": "brick-old",
+    "name": "Ladrillo envejecido",
+    "cls": "Masonry",
+    "roughness": 0.9,
+    "texture": "bricks113a",
+    "repeat": 1.0
+  },
+  {
+    "id": "marble-white",
+    "name": "Mármol blanco pulido",
+    "cls": "Stone",
+    "roughness": 0.12,
+    "texture": "marble012",
+    "repeat": 1.0
+  },
+  {
+    "id": "marble-honed",
+    "name": "Mármol blanco apomazado",
+    "cls": "Stone",
+    "roughness": 0.45,
+    "texture": "marble012",
+    "repeat": 1.0
+  },
+  {
+    "id": "oak-light",
+    "name": "Roble claro",
+    "cls": "Wood",
+    "roughness": 0.55,
+    "texture": "wood096",
+    "repeat": 0.5
+  },
+  {
+    "id": "walnut",
+    "name": "Nogal",
+    "cls": "Wood",
+    "roughness": 0.45,
+    "texture": "wood092",
+    "repeat": 0.8
+  },
+  {
+    "id": "teak",
+    "name": "Teca",
+    "cls": "Wood",
+    "roughness": 0.6,
+    "texture": "wood051",
+    "repeat": 0.8
+  },
+  {
+    "id": "wood-varnished",
+    "name": "Madera barnizada brillante",
+    "cls": "Wood",
+    "roughness": 0.18,
+    "texture": "wood096",
+    "repeat": 0.5
+  },
+  {
+    "id": "wood-cladding",
+    "name": "Revestimiento de listones",
+    "cls": "Wood",
+    "roughness": 0.75,
+    "texture": "wood051",
+    "repeat": 0.8
+  },
+  {
+    "id": "porcelain-grey",
+    "name": "Porcelanato gris gran formato",
+    "cls": "Ceramic",
+    "roughness": 0.3,
+    "texture": "tiles141",
+    "repeat": 2.0
+  },
+  {
+    "id": "hydraulic-tile",
+    "name": "Baldosa hidráulica",
+    "cls": "Ceramic",
+    "roughness": 0.45,
+    "texture": "tiles107",
+    "repeat": 1.0
+  },
+  {
+    "id": "fabric-grey",
+    "name": "Tela gris",
+    "cls": "Fabric",
+    "roughness": 0.95,
+    "texture": "fabric085",
+    "repeat": 0.3
+  },
+  {
+    "id": "soil",
+    "name": "Tierra",
+    "cls": "Earth",
+    "roughness": 0.97,
+    "texture": "ground108",
+    "repeat": 1.5
+  }
+]

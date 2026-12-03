@@ -1,7 +1,7 @@
 //! Material takeoff: the volume of each material in the model.
 
 use crate::error::Result;
-use crate::refs;
+use crate::refs::{self, Ref};
 use crate::{Command, CommandKind, Session};
 use cc_core::{Category, DetailLevel, Element};
 use schemars::JsonSchema;
@@ -10,14 +10,18 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Add up the volume of each material over the elements of the model: layered
-/// walls layer by layer. Demolished elements, the options that are not
-/// primary, terrain and conceptual masses are left out.
+/// walls layer by layer. By default, excludes demolished elements and
+/// non-primary options. Terrain and conceptual masses are always excluded.
 #[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialTakeoff {
     /// Only elements of these categories (default: all).
     #[serde(default)]
     pub categories: Vec<String>,
+    /// Include elements assigned to this base level (id or name).
+    pub level: Option<Ref>,
+    /// Use a model view's phase, options and permanent visibility (id or name), independent of crop or cut.
+    pub view: Option<Ref>,
 }
 
 #[derive(Default)]
@@ -25,6 +29,7 @@ struct Total {
     volume: f64,
     elements: usize,
     categories: BTreeMap<String, f64>,
+    category_elements: BTreeMap<String, usize>,
 }
 
 impl Command for MaterialTakeoff {
@@ -34,13 +39,18 @@ impl Command for MaterialTakeoff {
     fn run(self, session: &mut Session) -> Result<Value> {
         let only: BTreeSet<Category> = self.categories.iter().map(|n| refs::category(n)).collect::<Result<_>>()?;
         let (project, geometry) = session.project_and_geometry();
+        let level = super::review_scope::level(project, self.level.as_ref())?;
+        let visible = super::review_scope::visible(project, geometry, self.view.as_ref())?;
         let options = project.shown_options(None);
         let counted = |e: &Element| {
             let category = e.category();
             (only.is_empty() || only.contains(&category))
                 && !matches!(category, Category::Topography | Category::Mass)
-                && e.phase_demolished.is_none()
-                && e.design_option.is_none_or(|o| options.contains(&o))
+                && level.is_none_or(|l| e.level == l)
+                && visible.as_ref().map_or_else(
+                    || e.phase_demolished.is_none() && e.design_option.is_none_or(|o| options.contains(&o)),
+                    |ids| ids.contains(&e.id),
+                )
         };
         // The elements with a body, each once.
         let ids: BTreeSet<_> = geometry.solids.iter().filter(|s| !s.secondary).map(|s| s.element).collect();
@@ -71,13 +81,21 @@ impl Command for MaterialTakeoff {
                 let total = totals.entry(material).or_default();
                 total.volume += volume;
                 total.elements += 1;
-                *total.categories.entry(refs::category_name(element.category())).or_default() += volume;
+                let category = refs::category_name(element.category());
+                *total.categories.entry(category.clone()).or_default() += volume;
+                *total.category_elements.entry(category).or_default() += 1;
             }
         }
         let materials: Vec<Value> = totals
             .into_iter()
             .map(|(material, t)| {
-                json!({"material": material, "volume": t.volume, "elements": t.elements, "categories": t.categories})
+                json!({
+                    "material": material,
+                    "volume": t.volume,
+                    "elements": t.elements,
+                    "categories": t.categories,
+                    "category_elements": t.category_elements
+                })
             })
             .collect();
         Ok(json!({ "materials": materials }))

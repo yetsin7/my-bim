@@ -1,8 +1,18 @@
-//! `.ccad` project files: a versioned RON document.
+//! Mis Planos projects: a versioned RON document.
 
 use crate::Project;
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::Path;
+
+/// Default extension for new project files. The legacy extension uses the same format.
+pub const PROJECT_EXTENSION: &str = "misp";
+pub const PROJECT_EXTENSIONS: [&str; 2] = [PROJECT_EXTENSION, "ccad"];
+
+/// Whether a file name has a native project extension.
+pub fn is_project_path(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| PROJECT_EXTENSIONS.iter().any(|known| ext.eq_ignore_ascii_case(known)))
+}
 
 /// Current file format version. Bump when the schema changes incompatibly.
 /// 28: the ANSI and architectural sheet sizes, and the slope unit
@@ -115,11 +125,22 @@ pub fn from_ron_with_repairs_localized(
 
 pub fn save(project: &Project, path: &Path) -> Result<(), PersistError> {
     let text = to_ron(project)?;
-    // Write to a temp file first so a failed save never truncates the original.
-    let tmp = path.with_extension("ccad.tmp");
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
+    // A unique sibling keeps concurrent saves independent, including .misp
+    // and .ccad projects with the same base name.
+    let tmp = path.with_file_name(format!(".mis-planos-{}.tmp", crate::Uid::generate()));
+    let file = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let result = write_project(file, &tmp, path, text.as_bytes());
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
+    }
+    result.map_err(Into::into)
+}
+
+fn write_project(mut file: std::fs::File, tmp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(tmp, path)
 }
 
 /// The text of the file at `path`, refused past `max` bytes before it is
@@ -175,6 +196,27 @@ mod tests {
         assert_eq!(err.kind(), std::io::ErrorKind::FileTooLarge);
         assert_eq!(read_to_string_limited(&path, 4096).unwrap().len(), 2048);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn saving_a_native_project_keeps_sibling_files_and_cleans_its_temporary_file() {
+        let dir = std::env::temp_dir().join(format!("mp-persist-{}", crate::Uid::generate()));
+        std::fs::create_dir(&dir).unwrap();
+        let unrelated = dir.join("Casa.ccad.tmp");
+        std::fs::write(&unrelated, "other job").unwrap();
+        let path = dir.join("Casa.misp");
+        let mut project = Project::from_template();
+        project.info.name = "Primera versión".into();
+        save(&project, &path).unwrap();
+        project.info.name = "Última versión".into();
+        save(&project, &path).unwrap();
+        assert_eq!(load(&path).unwrap().info.name, project.info.name);
+        assert_eq!(std::fs::read_to_string(unrelated).unwrap(), "other job");
+        let occupied = dir.join("Casa.ccad");
+        std::fs::create_dir(&occupied).unwrap();
+        assert!(save(&project, &occupied).is_err(), "a directory must not be replaced");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

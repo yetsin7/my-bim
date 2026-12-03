@@ -51,6 +51,9 @@ pub struct ComponentFileType {
     /// Parameter values of this type.
     #[serde(default)]
     pub values: BTreeMap<String, f64>,
+    /// Text, choice keys and material names for this type.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub texts: BTreeMap<String, String>,
     #[serde(default)]
     pub info: TypeInfo,
 }
@@ -83,7 +86,12 @@ pub fn extract(project: &Project, component: &str) -> Result<ComponentFile, Comp
     let Some((_, first)) = types.first() else { return Err(ComponentFileError::NotFound(component.to_string())) };
     let used: Vec<&str> = types
         .iter()
-        .flat_map(|(_, def)| def.items.iter().map(|i| i.material.as_str()))
+        .flat_map(|(_, def)| {
+            def.items
+                .iter()
+                .map(|i| i.material.as_str())
+                .chain(def.params.iter().filter(|p| p.kind == crate::ParamKind::Material).map(|p| p.text.as_str()))
+        })
         .filter(|m| !m.is_empty())
         .collect();
     Ok(ComponentFile {
@@ -96,6 +104,12 @@ pub fn extract(project: &Project, component: &str) -> Result<ComponentFile, Comp
             .map(|(t, def)| ComponentFileType {
                 name: t.name.clone(),
                 values: def.params.iter().map(|p| (p.name.clone(), p.value)).collect(),
+                texts: def
+                    .params
+                    .iter()
+                    .filter(|p| p.kind.is_text())
+                    .map(|p| (p.name.clone(), p.text.clone()))
+                    .collect(),
                 info: t.info.clone(),
             })
             .collect(),
@@ -193,9 +207,26 @@ fn validate(file: &ComponentFile) -> Result<(), ComponentFileError> {
             return bad("mesh too large");
         }
     }
+    def.default_mesh_scale().map_err(|e| ComponentFileError::Invalid(e.to_string()))?;
     for t in &file.types {
-        if t.name.trim().is_empty() || t.values.values().any(|v| !v.is_finite()) {
+        if t.name.trim().is_empty()
+            || t.values.values().any(|v| !v.is_finite())
+            || t.texts.len() > MAX_PARAMS
+            || t.texts.values().any(|v| v.len() > crate::component_script::MAX_TEXT_LEN)
+        {
             return bad("invalid type");
+        }
+        if def.mesh_sizing.is_some() || !def.formulas.is_empty() {
+            let mut typed = def.clone();
+            for p in &mut typed.params {
+                if let Some(v) = t.values.get(&p.name) {
+                    p.value = *v;
+                }
+            }
+            if let Some((name, error)) = typed.resolve_formulas().1.into_iter().next() {
+                return bad(&format!("{} · {name}: {error}", t.name));
+            }
+            typed.default_mesh_scale().map_err(|e| ComponentFileError::Invalid(e.to_string()))?;
         }
     }
     if def.ref_planes.len() + def.ref_lines.len() + def.dimensions.len() + def.equals.len()
@@ -308,6 +339,9 @@ pub fn types_for(
         for p in &mut def.params {
             if let Some(v) = t.values.get(&p.name) {
                 p.value = *v;
+            }
+            if let Some(text) = t.texts.get(&p.name).filter(|text| p.kind.is_text() && p.accepts_text(text)) {
+                p.text.clone_from(text);
             }
         }
         let id = ElementTypeId(alloc());

@@ -26,6 +26,33 @@ fn scratch(name: &str) -> std::path::PathBuf {
 }
 
 #[test]
+fn combined_pdf_preserves_explicit_order_and_mixed_paper_sizes() {
+    let mut s = Session::default();
+    let a = id(&run(&mut s, "view_create", json!({"kind": "sheet", "name": "Set Large"})));
+    let b = id(&run(&mut s, "view_create", json!({"kind": "sheet", "name": "Set Small"})));
+    run(&mut s, "sheet_set", json!({"sheet": a, "number": "00a", "size": "A2", "portrait": true}));
+    run(&mut s, "sheet_set", json!({"sheet": b, "number": "00b", "size": "A4", "portrait": false}));
+    let path = scratch("combined-sheet-set.pdf");
+    let result = run(&mut s, "sheets_export_pdf", json!({"path": path, "sheets": [b, "Set Large"]}));
+    assert_eq!(result["sheets"], json!([b, a]));
+    assert_eq!(result["pages"], 2);
+    let bytes = std::fs::read(&path).unwrap();
+    let pdf = String::from_utf8_lossy(&bytes);
+    assert!(pdf.contains("/Count 2"));
+    let landscape = pdf.find("/MediaBox [0 0 841.89 595.276]").unwrap();
+    let portrait = pdf.find("/MediaBox [0 0 1190.551 1683.78]").unwrap();
+    assert!(landscape < portrait, "each sheet keeps its dimensions and explicit order");
+    assert_eq!(
+        fails(&mut s, "sheets_export_pdf", json!({"path": path, "sheets": [a, "Set Large"]})),
+        ErrorCode::InvalidArguments
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), bytes, "validation leaves an existing export intact");
+    let all = run(&mut s, "sheets_export_pdf", json!({"path": scratch("combined-all.pdf")}));
+    assert_eq!(all["sheets"][0], a);
+    assert_eq!(all["sheets"][1], b);
+}
+
+#[test]
 fn catalog_is_well_formed() {
     let commands = catalog();
     let mut names: Vec<&str> = commands.iter().map(|c| c.name.as_str()).collect();
@@ -1063,6 +1090,73 @@ fn instances_of_a_type_shown_in_a_view() {
     let schedule = run(&mut s, "view_create", json!({"kind": "schedule"}));
     let refused = fails(&mut s, "elements_list", json!({"type": ty, "view": schedule["id"]}));
     assert_eq!(refused, ErrorCode::InvalidArguments);
+}
+
+#[test]
+fn selected_categories_count_distinct_ids_and_filter_only_the_input() {
+    let mut s = Session::default();
+    let first = id(&run(&mut s, "wall_create", json!({"start": [0, 0], "end": [6, 0]})));
+    let second = id(&run(&mut s, "wall_create", json!({"start": [0, 4], "end": [6, 4]})));
+    let unselected = id(&run(&mut s, "wall_create", json!({"start": [0, 8], "end": [6, 8]})));
+    let door = id(&run(&mut s, "door_create", json!({"wall": first, "offset": 2.4})));
+    let depth = s.doc.undo_depth();
+    let ids = json!([door, first, second, first]);
+    let result = run(&mut s, "elements_filter_selection", json!({"ids": ids, "categories": ["WaLL"]}));
+    assert_eq!(result["ids"], json!([first, second]));
+    assert_ne!(result["ids"][0], unselected);
+    assert_eq!(result["categories"], json!([{"category":"wall", "count":2},{"category":"door", "count":1}]));
+    let empty = run(&mut s, "elements_filter_selection", json!({"ids": ids, "categories": []}));
+    assert_eq!(empty["ids"], json!([]));
+    assert_eq!(empty["categories"], result["categories"]);
+    assert_eq!(run(&mut s, "elements_filter_selection", json!({"ids": []}))["ids"], json!([]));
+    assert_eq!(fails(&mut s, "elements_filter_selection", json!({"ids": [999999]})), ErrorCode::NotFound);
+    assert_eq!(
+        fails(&mut s, "elements_filter_selection", json!({"ids": ids, "categories": ["unknown"]})),
+        ErrorCode::InvalidArguments
+    );
+    assert_eq!(s.doc.undo_depth(), depth);
+}
+
+#[test]
+fn selection_instances_considers_the_project_or_the_current_view_visibility() {
+    let mut s = Session::default();
+    let upper = run(&mut s, "levels_list", json!({}))[1]["id"].clone();
+    let a = id(&run(&mut s, "wall_create", json!({"start": [0, 0], "end": [6, 0]})));
+    let b = id(&run(&mut s, "wall_create", json!({"start": [0, 4], "end": [6, 4]})));
+    let up = id(&run(&mut s, "wall_create", json!({"start": [0, 0], "end": [6, 0], "level": upper})));
+    let ty = run(&mut s, "element_get", json!({"id": a}))["type"]["id"].clone();
+    let other = run(&mut s, "type_duplicate", json!({"type": ty, "name": "New partition"}))["id"].clone();
+    run(&mut s, "wall_create", json!({"start": [0, 8], "end": [6, 8], "type": other}));
+    let plan = run(&mut s, "views_list", json!({"category": "floor_plan"}))[0]["id"].clone();
+    run(&mut s, "view_temporary", json!({"view": plan, "action": "hide", "ids": [b]}));
+    let depth = s.doc.undo_depth();
+    assert_eq!(run(&mut s, "elements_find_instances", json!({"ids": [a, a], "view": plan}))["ids"], json!([a]));
+    assert_eq!(run(&mut s, "elements_find_instances", json!({"ids": [a]}))["ids"], json!([a, b, up]));
+    assert_eq!(s.doc.undo_depth(), depth);
+}
+
+#[test]
+fn selected_geometry_bounds_follow_the_active_view_and_temporary_visibility() {
+    let mut s = Session::default();
+    let upper = run(&mut s, "levels_list", json!({}))[1]["id"].clone();
+    let a = id(&run(&mut s, "wall_create", json!({"start":[0,0], "end":[4,0]})));
+    let upper_wall = id(&run(&mut s, "wall_create", json!({"start":[60,0], "end":[64,0], "level": upper})));
+    let plan = run(&mut s, "views_list", json!({"category":"floor_plan"}))[0]["id"].clone();
+
+    let bounds = run(&mut s, "view_selection_bounds", json!({"view":plan, "ids":[a,upper_wall]}));
+    assert_eq!(bounds["dimension"], "drawing");
+    assert!(bounds["max"][0].as_f64().unwrap() < 10.0);
+    assert!((bounds["max"][0].as_f64().unwrap() - bounds["min"][0].as_f64().unwrap() - 4.0).abs() < 0.3);
+    let model = run(&mut s, "view_selection_bounds", json!({"view":"{3D}", "ids":[a,upper_wall]}));
+    assert_eq!(model["dimension"], "model");
+    assert!(model["max"][0].as_f64().unwrap() > 60.0);
+    assert!(model["max"][2].as_f64().unwrap() > 3.0);
+
+    run(&mut s, "view_temporary", json!({"view":plan, "action":"hide", "ids":[a]}));
+    assert_eq!(run(&mut s, "view_selection_bounds", json!({"view":plan, "ids":[a,upper_wall]})), Value::Null);
+    run(&mut s, "view_temporary", json!({"view":"{3D}", "action":"hide", "ids":[upper_wall]}));
+    let model = run(&mut s, "view_selection_bounds", json!({"view":"{3D}", "ids":[a,upper_wall]}));
+    assert!(model["max"][0].as_f64().unwrap() < 10.0);
 }
 
 #[test]

@@ -50,28 +50,35 @@ pub(crate) fn edit_def<T>(
     let (id, _, mut def, siblings) = component_of(s, r)?;
     let out = change(&mut def)?;
     validate(&def)?;
-    let mut types = siblings.clone();
+    let mut sibling_defs = Vec::new();
+    for sid in &siblings {
+        let Some(TypeData::Component { def: theirs, .. }) = s.project().element_type(*sid).map(|t| &t.data) else {
+            continue;
+        };
+        let mut changed = def.clone();
+        for param in &mut changed.params {
+            let old =
+                renames.iter().rev().fold(param.name.clone(), |n, (from, to)| if n == *to { from.clone() } else { n });
+            if let Some(q) = theirs.param(&old).filter(|q| q.kind == param.kind) {
+                param.value = q.value;
+                if param.accepts_text(&q.text) {
+                    param.text.clone_from(&q.text);
+                }
+            }
+        }
+        if !changed.formulas.is_empty() {
+            super::component_family::check_defaults(&changed)?;
+        }
+        sibling_defs.push((*sid, changed));
+    }
+    let mut types = siblings;
     types.push(id);
     edit(s, t!("tx-modify-type"), |e| {
         super::sheets::rename_sheet_fields(e, &types, renames);
-        for sid in &siblings {
-            let Some(TypeData::Component { def: theirs, .. }) = e.type_mut(*sid).map(|t| &mut t.data) else {
-                continue;
-            };
-            let mut d = def.clone();
-            for param in &mut d.params {
-                let old = renames
-                    .iter()
-                    .rev()
-                    .fold(param.name.clone(), |n, (from, to)| if n == *to { from.clone() } else { n });
-                if let Some(q) = theirs.param(&old).filter(|q| q.kind == param.kind) {
-                    param.value = q.value;
-                    if param.accepts_text(&q.text) {
-                        param.text.clone_from(&q.text);
-                    }
-                }
+        for (sid, changed) in sibling_defs {
+            if let Some(TypeData::Component { def: theirs, .. }) = e.type_mut(sid).map(|t| &mut t.data) {
+                *theirs = changed;
             }
-            *theirs = d;
         }
         if let Some(TypeData::Component { def: mine, .. }) = e.type_mut(id).map(|t| &mut t.data) {
             *mine = def;
@@ -187,7 +194,8 @@ impl Command for ComponentGet {
             .filter_map(|tid| {
                 let t = p.element_type(tid)?;
                 let TypeData::Component { def, .. } = &t.data else { return None };
-                let values: BTreeMap<&str, f64> = def.params.iter().map(|q| (q.name.as_str(), q.value)).collect();
+                let mut values: BTreeMap<_, _> = def.params.iter().map(|q| (q.name.clone(), q.value)).collect();
+                values.extend(def.resolve_formulas().0);
                 Some(json!({ "id": tid.0, "name": t.name, "values": values }))
             })
             .collect();
@@ -298,6 +306,9 @@ impl Command for ComponentParamSet {
         let Some(param) = def.param(&self.name) else {
             return Err(EngineError::not_found(format!("no parameter '{}'", self.name)));
         };
+        if self.value.is_some() {
+            super::component_family::require_manual(&def, &self.name)?;
+        }
         if param.from_script && (self.kind.is_some() || self.instance.is_some() || self.rename.is_some()) {
             return Err(EngineError::rejected(format!(
                 "'{}' is declared by the component's script: change it there",
@@ -365,6 +376,7 @@ impl Command for ComponentParamDelete {
                     unlabel(def, &scope, i);
                 }
             }
+            def.formulas.remove(&self.name);
             def.params.retain(|p| p.name != self.name);
             Ok(())
         })
@@ -727,6 +739,7 @@ impl Command for ComponentDimensionSet {
 fn set_distance(def: &mut ComponentDef, index: usize, value: f64) -> Result<()> {
     let Some(d) = def.dimensions.get(index).cloned() else { return Err(EngineError::not_found("dimension")) };
     if let Some(label) = &d.label {
+        super::component_family::require_manual(def, label)?;
         if let Some(p) = def.params.iter_mut().find(|p| p.name == *label) {
             p.value = value;
         }

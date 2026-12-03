@@ -148,10 +148,9 @@ fn paint_pattern(
 fn list(ui: &mut Ui, state: &mut AppState, height: f32) {
     let b = &mut state.dialogs.material_browser;
     ui.add(egui::TextEdit::singleline(&mut b.search).hint_text(t!("mat-search")).desired_width(f32::INFINITY));
-    ui.add_space(4.0);
     let query = b.search.trim().to_lowercase();
     let selected = b.selected.clone();
-    let mats: Vec<Material> = state
+    let mats: Vec<&Material> = state
         .project()
         .materials
         .iter()
@@ -161,11 +160,10 @@ fn list(ui: &mut Ui, state: &mut AppState, height: f32) {
                 || m.identity.keywords.to_lowercase().contains(&query)
                 || tr(m.identity.class.key()).to_lowercase().contains(&query)
         })
-        .cloned()
         .collect();
     let mut pick = None;
     egui::Frame::new().stroke(Stroke::new(1.0, PALETTE.border)).show(ui, |ui| {
-        egui::ScrollArea::vertical().id_salt("mat-list").max_height(height - 80.0).auto_shrink([false, false]).show(
+        egui::ScrollArea::vertical().id_salt("mat-list").max_height(height - 108.0).auto_shrink([false, false]).show(
             ui,
             |ui| {
                 for m in &mats {
@@ -208,6 +206,45 @@ fn list(ui: &mut Ui, state: &mut AppState, height: f32) {
         b.name_edit = None;
         b.error = None;
     }
+    enum GuanacasteAction {
+        Catalog,
+        Import,
+    }
+    let action = ui
+        .menu_button(t!("lib-source-guanacaste"), |ui| {
+            if ui.button(t!("mat-guanacaste-load")).clicked() {
+                ui.close();
+                return Some(GuanacasteAction::Catalog);
+            }
+            if ui.button(t!("mat-guanacaste-import")).clicked() {
+                ui.close();
+                return Some(GuanacasteAction::Import);
+            }
+            None
+        })
+        .inner
+        .flatten();
+    match action {
+        Some(GuanacasteAction::Catalog) => {
+            if let Some(out) = crate::actions::run_command(state, materials::MaterialGuanacasteLoad {}) {
+                if let Some(name) = out["names"].get(0).and_then(|name| name.as_str()) {
+                    select_material(state, name);
+                    state.dialogs.material_browser.search = t!("lib-source-guanacaste");
+                }
+                state.message = t!("msg-guanacaste-materials", "count" => out["added"].as_u64().unwrap_or_default());
+            }
+        }
+        Some(GuanacasteAction::Import) => {
+            if let Some(path) =
+                rfd::FileDialog::new().add_filter(t!("file-filter-guanacaste-material"), &["g3dm"]).pick_file()
+                && let Some(out) = crate::actions::run_command(state, materials::MaterialGuanacasteImport { path })
+                && let Some(name) = out["name"].as_str()
+            {
+                select_material(state, name);
+            }
+        }
+        None => {}
+    }
     ui.add_space(6.0);
     let users = selected.as_deref().map_or(0, |n| state.project().material_users(n).len());
     ui.horizontal_wrapped(|ui| {
@@ -238,6 +275,14 @@ fn list(ui: &mut Ui, state: &mut AppState, height: f32) {
             state.dialogs.material_browser.selected = None;
         }
     });
+}
+
+fn select_material(state: &mut AppState, name: &str) {
+    let browser = &mut state.dialogs.material_browser;
+    browser.selected = Some(name.to_string());
+    browser.search.clear();
+    browser.name_edit = None;
+    browser.error = None;
 }
 
 fn details(ui: &mut Ui, state: &mut AppState, m: &Material, height: f32) {

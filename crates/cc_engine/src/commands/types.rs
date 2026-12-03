@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 /// resolves. A component may have no pieces while it is shaped: it starts
 /// empty, and `component_place` refuses it until it has one.
 pub(crate) fn validate(def: &ComponentDef) -> Result<()> {
+    super::component_family::validate_formulas(def)?;
+    def.default_mesh_scale().map_err(|e| EngineError::invalid(e.to_string()))?;
     for (i, p) in def.params.iter().enumerate() {
         if !expr::is_valid_name(&p.name) {
             return Err(EngineError::invalid(format!("invalid parameter name '{}'", p.name)));
@@ -236,6 +238,9 @@ impl Command for TypeSet {
                     if let Some(v) = def.param(&old).map(|q| q.value) {
                         param.value = v;
                     }
+                }
+                if !d.formulas.is_empty() {
+                    super::component_family::check_defaults(&d)?;
                 }
                 *def = d;
                 if let Some(c) = &new_component {

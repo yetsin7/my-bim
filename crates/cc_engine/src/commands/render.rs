@@ -40,6 +40,10 @@ pub struct ViewRender {
     /// black.
     #[serde(default)]
     pub region: Option<[u32; 4]>,
+    /// Render a full-frame preview with at most 640 pixels on the longest side and 8 samples.
+    /// Cannot be combined with a region; keeps the view's saved settings.
+    #[serde(default)]
+    pub preview: bool,
 }
 
 /// A render failure as an engine error.
@@ -76,6 +80,14 @@ impl Command for ViewRender {
         let settings = match &self.settings {
             Some(patch) => apply_render(view.render.as_ref(), patch)?,
             None => view.render.clone().unwrap_or_default(),
+        };
+        let settings = if self.preview {
+            if self.region.is_some() {
+                return Err(EngineError::invalid(t!("render-preview-region")));
+            }
+            settings.quick_preview()
+        } else {
+            settings
         };
         // Refused before any work, as the image would be.
         let ext = self.path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
