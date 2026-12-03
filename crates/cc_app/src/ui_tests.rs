@@ -7275,6 +7275,48 @@ fn a_spline_walls_knot_grip_reshapes_it() {
     assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
 }
 
+/// A selected wall endpoint accepts a typed temporary dimension during drag;
+/// Enter applies the exact length in one undo step.
+#[test]
+fn a_wall_endpoint_accepts_a_typed_length() {
+    let mut state = spline_state();
+    state.set_tool(crate::tools::Tool::Select);
+    let at = |x: f64, y: f64| (SPLINE_ORIGIN + glam::DVec2::new(x, y)).to_array();
+    let args = serde_json::json!({"start": at(-2.0, 0.0), "end": at(0.0, 0.0)});
+    let wall = cc_core::ElementId(state.session.execute("wall_create", args).unwrap()["id"].as_u64().unwrap());
+    state.selection = [wall].into_iter().collect();
+    let mut harness = spline_canvas(state, egui::Theme::Light);
+    let (start, end, depth) = {
+        let w = harness.state().project().element(wall).unwrap().as_wall().unwrap();
+        (w.start, w.end, harness.state().session.doc.undo_depth())
+    };
+
+    spline_press(&mut harness, spline_screen([0.0, 0.0]), true);
+    let dragged_to = spline_screen([0.7, 0.0]);
+    harness.input_mut().events.push(egui::Event::PointerMoved(dragged_to));
+    harness.run();
+    assert!(matches!(harness.state().interaction.drag, Some(crate::tools::Drag::Grip { .. })));
+
+    harness.input_mut().events.push(egui::Event::Text("5".into()));
+    harness.run();
+    harness.input_mut().events.push(egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run();
+
+    let moved = harness.state().project().element(wall).unwrap().as_wall().unwrap();
+    assert!((moved.start.distance(start) - 0.0).abs() < 1e-9);
+    assert!((moved.end.distance(end) - 3.0).abs() < 1e-9);
+    assert!((moved.end.distance(moved.start) - 5.0).abs() < 1e-9);
+    assert!(harness.state().typed.is_empty());
+    assert!(harness.state().interaction.drag.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+}
+
 /// The door tool says spline walls take no doors yet, and places none.
 #[test]
 fn the_door_tool_places_no_door_in_a_spline_wall() {

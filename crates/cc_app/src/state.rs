@@ -593,11 +593,14 @@ impl AppState {
             self.tool,
             Tool::Wall { .. } | Tool::Grid { .. } | Tool::Move | Tool::Copy | Tool::Array | Tool::PushPull
         ) && self.interaction.anchor.is_some();
+        // The dimension beside a selected wall, beam, or grid endpoint can be
+        // entered while its handle is being dragged.
+        let endpoint = matches!(self.interaction.drag, Some(crate::tools::Drag::Grip { .. }));
         // A spline wall's next point, from the last one.
         let spline = matches!(self.tool, Tool::Wall { .. })
             && self.wall_mode == crate::tools::WallMode::Spline
             && !self.interaction.points.is_empty();
-        segment || spline || self.typing_two_lengths()
+        segment || endpoint || spline || self.typing_two_lengths()
     }
 
     /// The tool takes two typed lengths (Tab switches between them): a door

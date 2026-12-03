@@ -4666,10 +4666,21 @@ fn select(
     if let (Some(Drag::Grip { id, at_start, fixed }), Some(raw)) = (state.interaction.drag.clone(), raw) {
         ui.ctx().set_cursor_icon(resize_cursor(xf.to_screen(raw) - xf.to_screen(fixed)));
         let level = state.project().element(id).map(|e| e.level);
-        let s = snap_at(state, level, raw, Some(fixed), &[], xf.scale, shift);
+        let snapped = snap_at(state, level, raw, Some(fixed), &[], xf.scale, shift);
+        // An entered dimension takes precedence over pointer distance and
+        // snaps, while keeping the cursor's snapped direction as its guide.
+        let s = if state.typed.is_empty() {
+            snapped
+        } else {
+            Snap::at(state.typed.apply(fixed, snapped.point, None), SnapKind::Free)
+        };
         // A grid's end lines up with the ends of the other grids.
         let is_grid = state.project().element(id).is_some_and(|e| e.category() == Category::Grid);
-        let s = if is_grid { align_grid_end(state.project(), Some(id), Some(fixed), raw, s, xf.scale) } else { s };
+        let s = if is_grid && state.typed.is_empty() {
+            align_grid_end(state.project(), Some(id), Some(fixed), raw, s, xf.scale)
+        } else {
+            s
+        };
         draw_snap(painter, xf, s);
         // An arc wall keeps its bulge: the arc stretches with the end.
         let bulge = state.project().element(id).and_then(|e| e.as_wall()).map_or(0.0, |w| w.bulge);
@@ -4692,9 +4703,10 @@ fn select(
             painter.line_segment([xf.to_screen(fixed), xf.to_screen(s.point)], Stroke::new(2.0, PREVIEW));
         }
         if spline.is_none() {
-            temp_dimension(painter, xf, fixed, s.point, None, None, 0.0);
+            temp_dimension(painter, xf, fixed, s.point, None, Some(&state.typed), 0.0);
         }
-        if resp.drag_stopped() {
+        let enter = ui.input(|i| i.key_pressed(Key::Enter)) && !state.typed.is_empty();
+        if resp.drag_stopped() || enter {
             state.interaction.drag = None;
             if let Some(Err(e)) = spline {
                 state.message = crate::i18n::tr(e.key());
@@ -4703,6 +4715,7 @@ fn select(
             let end = if at_start { "start" } else { "end" };
             let command = modify_cmd::ElementMoveEnd { id: id.0, end: end.into(), point: s.point.to_array() };
             crate::actions::run_command(state, command);
+            state.typed.clear();
         }
         return;
     }

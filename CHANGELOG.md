@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.13.3
+
+- Enter a precise temporary length while dragging a selected wall, beam, or grid endpoint; press Enter to commit it in one undo step.
+
 ## 0.13.2
 
 - Redraw plan flip controls as separate opposing arrows without opaque black boxes.
